@@ -1,6 +1,6 @@
 [package]
 name = "llm-usage-core"
-version = "0.5.4"
+version = "0.5.5"
 description = "Statistics core and SQLite storage for the llm-usage desktop client (M1)"
 edition = "2021"
 rust-version = "1.90"

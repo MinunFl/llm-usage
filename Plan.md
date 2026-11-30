@@ -2,7 +2,7 @@
 
 <a id="桌面用量客户端执行计划"></a>
 
-Version: 0.5.4. Reviewed against the current manifests, registered adapters, application
+Version: 0.5.5. Reviewed against the current manifests, registered adapters, application
 entry points, tests and design requirements on 2026-11-17. Windows 11 x64 remains the
 first desktop target; Linux/macOS CI is retained.
 
@@ -266,6 +266,8 @@ retry bounds, GitHub Pages build-status retries, and Overview Zed thread interva
 Version 0.5.3 integrates verified Zed model usage into charts and Details and
 removes the separate Zed thread panel from Overview.
 Version 0.5.4 adds forced Zed recollection for recent calendar days or exact hour ranges.
+Version 0.5.5 counts verified Zed usage and log-matched calls in the hour or day containing the
+interval end.
 The tag workflow verifies all six platform/architecture packages and
 creates a draft; publish only after matching its source, notes and uploaded package sizes/digests.
 Both public mapping endpoints and real Windows automatic HTTPS refresh/restart were verified
