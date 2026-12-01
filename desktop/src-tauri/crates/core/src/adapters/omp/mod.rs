@@ -198,11 +198,11 @@ impl crate::adapters::framework::SourceAdapter for OmpAdapter {
                 "env_override": [OMP_ENV_AGENT_DIR, OMP_ENV_SESSION_DIR],
                 "manual_roots": "含 sessions 子目录按 agent 根解析，否则按 sessions 目录本身",
                 "bounded": true,
-                "pattern": "sessions/<encoded-cwd>/*.jsonl 主会话；<cwd>/<ts>_<父uuid>/*.jsonl 子 Agent（嵌套再深一层）；changes.jsonl 仅在 call/change 形状匹配时按文件变更审计排除；伴生 .json/.md/.log 不读",
+                "pattern": "sessions/<encoded-cwd>/*.jsonl 主会话；<cwd>/<ts>_<父uuid>/*.jsonl 子 Agent（嵌套再深一层）；changes.jsonl 仅在记录符合已核验的文件变更审计格式时排除；伴生 .json/.md/.log 不读",
                 "profile": "OMP_PROFILE 存在（omp.exe 字符串证据）但目录规则未核验，仅支持默认 ~/.omp",
             }),
             detection: serde_json::json!({
-                "magic": "首行 title（v=1）或 session 记录；前 4 行内定位 session 头；model_usage 按辅助调用读取；changes.jsonl 按 call/change 审计形状排除",
+                "magic": "首行 title（v=1）或 session 记录；前 4 行内定位 session 头；model_usage 按辅助调用读取；changes.jsonl 校验旧版 call/change 或 19.4.0 change/commit 审计结构",
                 "version_field": "session.version（本机 58/58 全为 3）",
                 "registry": "adapters/omp/versions 注册表分派",
                 "fail_closed": true,
@@ -238,7 +238,7 @@ impl crate::adapters::framework::SourceAdapter for OmpAdapter {
             }),
             maintenance: serde_json::json!({
                 "parser_version": versions::session_v3::OMP_PARSER_VERSION,
-                "format_evidence": "本机 18.2.7（scoop）58 会话逐类型实读核验 + 18.22.0 model_usage/changes 实读 + 官方 session.md/session-entries.ts + 固定源码 oh-my-pi 62bc57b（Usage 口径）+ omp.exe 字符串（env 覆盖/OMP_PROFILE）",
+                "format_evidence": "本机 18.2.7（scoop）58 会话逐类型实读核验 + 18.22.0 model_usage/changes 实读 + 19.4.0 文件变更日志实读与 b28a3d9 journal.ts + 官方 session.md/session-entries.ts + 固定源码 oh-my-pi 62bc57b（Usage 口径）+ omp.exe 字符串（env 覆盖/OMP_PROFILE）",
                 "upgrade_policy": "未收录版本 latest_fallback 兼容尝试；逐版本真实 fixture 核验后升为已验证",
             }),
             scheduling: serde_json::json!({

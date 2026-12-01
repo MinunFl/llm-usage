@@ -184,8 +184,9 @@ Quality partitioning must inspect every token field.
 
 oh-my-pi `model_usage` entries are auxiliary model calls outside the transcript, with independent
 provider/model/Usage/stopReason. Failed calls count; invalid usage stays unknown. `reset_boundary` and
-`mode_change` are metadata, not calls. Exclude `changes.jsonl` only when its filename and `call`/`change`
-audit shape are both verified and no model/token usage is present; do not hide other unknown files.
+`mode_change` are metadata, not calls. Exclude `changes.jsonl` only when its filename and records match
+the legacy file-edit audit or the [19.4.0 selective-commit journal](docs/validation/desktop-usage/maintenance-current.md#omp-1940-change-journal).
+Keep malformed and mixed records diagnosable, and do not hide other unknown files.
 
 Kilo's independent cumulative snapshot differences are reconciliation only. Keep real per-line errors
 separate from unknown-version compatibility; incremental windows must not conceal invalid lines.

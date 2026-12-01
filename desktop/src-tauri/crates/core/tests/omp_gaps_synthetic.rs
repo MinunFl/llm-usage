@@ -890,7 +890,7 @@ fn audit_shape_is_checked_on_every_line_and_on_old_consumed_files() {
     let now = 1_800_000_000_000;
     run_omp(&storage, dir.path(), now);
     assert_eq!(diag_count(&storage, "invalid_change_audit_record"), 1);
-    storage.conn().execute_batch("UPDATE ingestion_checkpoints SET parse_context=json_remove(parse_context,'$.invalid_audit_record'); UPDATE source_files SET status='active';").unwrap();
+    storage.conn().execute_batch("UPDATE ingestion_checkpoints SET parse_context=json_remove(parse_context,'$.invalid_audit_record','$.change_audit'); UPDATE source_files SET status='active';").unwrap();
     let mut limits = llm_usage_core::adapters::framework::ScanLimits::default();
     limits.jsonl.max_lines = Some(1);
     for i in 1..=4 {
@@ -913,6 +913,229 @@ fn audit_shape_is_checked_on_every_line_and_on_old_consumed_files() {
             .unwrap(),
         0
     );
+}
+
+#[test]
+fn selective_commit_journal_recovers_unchanged_old_files_through_parallel_discovery() {
+    use llm_usage_core::adapters::{built_in_adapters, framework::*};
+    use llm_usage_core::{jobs::TriggerKind, storage::Storage};
+    use std::sync::{Arc, Mutex};
+
+    let dir = TempDir::new("omp-selective-journal");
+    let project = dir.path().join(".omp/agent/sessions/synthetic");
+    let child = project.join("2026-11-17T00-00-00-000Z_00000000-0000-7000-8000-000000000001");
+    std::fs::create_dir_all(&child).unwrap();
+    let journal = concat!(
+        "{\"type\":\"change\",\"agent\":\"Main\",\"at\":1,\"tool\":\"edit\",\"path\":\"C:/src/test.rs\",\"base\":null,\"edit\":[[0,0,[\"synthetic\"]]],\"sum\":\"abc123\"}\n",
+        "{\"type\":\"change\",\"agent\":\"child\",\"parent\":\"Main\",\"at\":2,\"tool\":\"edit\",\"path\":\"C:/src/test.rs\",\"gap\":[[0,1,[]]],\"edit\":\"37-abc123\",\"sum\":\"-\"}\n",
+        "{\"type\":\"change\",\"agent\":\"Main\",\"at\":3,\"tool\":\"edit\",\"path\":\"C:/src/test.bin\"}\n",
+        "{\"type\":\"commit\",\"agent\":\"Main\",\"at\":4,\"sha\":\"1234567890abcdef1234567890abcdef12345678\",\"paths\":[\"src/test.rs\"]}\n",
+    );
+    let old_call =
+        "{\"type\":\"call\",\"agent\":\"Main\",\"tool\":\"edit\",\"start\":0,\"end\":1}\n";
+    let audit_file = child.join("changes.jsonl");
+    std::fs::write(&audit_file, journal).unwrap();
+    std::fs::write(
+        project.join("changes.jsonl"),
+        format!("{old_call}{journal}"),
+    )
+    .unwrap();
+    let session = project.join("session.jsonl");
+    std::fs::write(&session, concat!(
+        "{\"type\":\"session\",\"version\":3,\"id\":\"synthetic\",\"timestamp\":\"2026-11-17T00:00:00Z\"}\n",
+        "{\"type\":\"model_usage\",\"id\":\"call\",\"timestamp\":\"2026-11-17T00:00:01Z\",\"provider\":\"test\",\"model\":\"test\",\"purpose\":\"job\",\"usage\":{\"input\":10,\"output\":2,\"cacheRead\":0,\"cacheWrite\":0,\"totalTokens\":12}}\n",
+    )).unwrap();
+    assert!(matches!(
+        OmpAdapter::new().detect(&audit_file).unwrap(),
+        DetectOutcome::Supported { format, .. }
+            if format == llm_usage_core::adapters::omp::OMP_CHANGE_AUDIT_FORMAT
+    ));
+
+    let (_db, storage) = temp_storage("omp-selective-journal");
+    let storage = Mutex::new(storage);
+    let now = 1_800_000_000_000;
+    let run = |offset: i64| {
+        let adapters = built_in_adapters();
+        let requests = adapters
+            .iter()
+            .map(|adapter| ParallelScanRequest {
+                adapter: adapter.as_ref(),
+                context: DiscoverContext {
+                    home_dir: Some(dir.path().to_path_buf()),
+                    ..Default::default()
+                },
+                config: RunConfig {
+                    now_ms: now + offset,
+                    timezone: "UTC".into(),
+                    trigger: TriggerKind::Manual,
+                    origin_host_id: None,
+                    limits: ScanLimits::default(),
+                    run_id_prefix: format!("omp-audit-{offset}-{}", adapter.adapter_id()),
+                },
+                filter: InstanceFilter::default(),
+            })
+            .collect::<Vec<_>>();
+        run_adapter_scans_parallel(&storage, &requests, None, Arc::new(|| true), None)
+            .into_iter()
+            .flat_map(|r| r.unwrap())
+            .collect::<Vec<_>>()
+    };
+    let scalar = |s: &Storage, sql| -> i64 { s.conn().query_row(sql, [], |r| r.get(0)).unwrap() };
+    let audit_id = normalize_path(&audit_file);
+    let session_id = normalize_path(&session);
+    let status = |s: &Storage, file: &str| -> String {
+        s.conn()
+            .query_row(
+                "SELECT status FROM source_files WHERE file_id=?1",
+                [file],
+                |r| r.get(0),
+            )
+            .unwrap()
+    };
+    assert_eq!(run(0).len(), 1);
+    let (revision, observed) = {
+        let s = storage.lock().unwrap();
+        assert_eq!(
+            scalar(
+                &s,
+                "SELECT COUNT(*) FROM source_files WHERE status='active'"
+            ),
+            3
+        );
+        assert_eq!(scalar(&s, "SELECT COUNT(*) FROM usage_events"), 1);
+        assert_eq!(scalar(&s, "SELECT total_tokens FROM usage_events"), 12);
+        assert_eq!(scalar(&s, "SELECT COUNT(*) FROM diagnostics"), 0);
+        s.conn().execute("DELETE FROM ingestion_checkpoints WHERE scope_key=(SELECT file_identity FROM source_files WHERE file_id=?1)", [&audit_id]).unwrap();
+        s.conn()
+            .execute(
+                "UPDATE source_files SET status='unsupported',format_status=NULL WHERE file_id=?1",
+                [&audit_id],
+            )
+            .unwrap();
+        s.conn().execute_batch(
+            "UPDATE ingestion_checkpoints SET parse_context=json_set(json_remove(parse_context,'$.change_audit'),'$.invalid_audit_record',json('true'))
+             WHERE scope_key IN (SELECT file_identity FROM source_files WHERE file_id LIKE '%/changes.jsonl');
+             UPDATE source_files SET status='degraded' WHERE file_id LIKE '%/changes.jsonl' AND status='active';
+             UPDATE source_instances SET health='degraded';
+             INSERT INTO diagnostics(instance_id,code,message,created_ms) SELECT instance_id,'unknown_format','old audit rejection',1 FROM source_instances;
+             INSERT INTO diagnostics(instance_id,code,message,created_ms) SELECT instance_id,'invalid_change_audit_record','old consumed audit rejection',1 FROM source_instances;
+             CREATE TRIGGER reject_audit_checkpoint BEFORE INSERT ON ingestion_checkpoints BEGIN SELECT RAISE(ABORT,'checkpoint failure'); END;",
+        ).unwrap();
+        (
+            s.data_revision().unwrap(),
+            scalar(&s, "SELECT observed_at_ms FROM usage_events"),
+        )
+    };
+    run(1);
+    {
+        let s = storage.lock().unwrap();
+        assert_eq!(status(&s, &audit_id), "unsupported");
+        assert_eq!(
+            scalar(
+                &s,
+                "SELECT COUNT(*) FROM source_files WHERE status='degraded'"
+            ),
+            1
+        );
+        assert_eq!(scalar(&s, "SELECT COUNT(*) FROM ingestion_checkpoints"), 2);
+        s.conn()
+            .execute_batch("DROP TRIGGER reject_audit_checkpoint")
+            .unwrap();
+    }
+    let recovered = run(2);
+    assert_eq!(
+        recovered[0]
+            .files
+            .iter()
+            .find(|f| f.file_id == session_id)
+            .unwrap()
+            .status,
+        "unchanged"
+    );
+    assert_eq!(
+        recovered[0].files.iter().map(|f| f.lines_read).sum::<u64>(),
+        9
+    );
+    assert!(run(3)[0].files.iter().all(|f| f.status == "unchanged"));
+    let s = storage.lock().unwrap();
+    assert_eq!(status(&s, &audit_id), "active");
+    assert_eq!(
+        scalar(
+            &s,
+            "SELECT COUNT(*) FROM source_instances WHERE health='ok'"
+        ),
+        1
+    );
+    assert_eq!(
+        scalar(
+            &s,
+            "SELECT COUNT(*) FROM source_files WHERE status='active'"
+        ),
+        3
+    );
+    assert_eq!(
+        scalar(
+            &s,
+            "SELECT COUNT(*) FROM usage_events WHERE total_tokens=12 AND conflict=0"
+        ),
+        1
+    );
+    assert_eq!(
+        scalar(&s, "SELECT observed_at_ms FROM usage_events"),
+        observed
+    );
+    assert_eq!(s.data_revision().unwrap(), revision);
+    assert_eq!(diag_count(&s, "unknown_format"), 1);
+    assert_eq!(diag_count(&s, "invalid_change_audit_record"), 1);
+}
+
+#[test]
+fn selective_journal_checks_filename_nested_delta_and_appended_records() {
+    use std::io::Write;
+    let dir = TempDir::new("omp-audit-mixed");
+    let audit = dir.path().join("changes.jsonl");
+    let other = dir.path().join("other.jsonl");
+    let good = json!({"type":"change","agent":"Main","tool":"edit","at":1,"path":"C:/src/test.rs",
+        "base":"37-abc123","edit":[[0,1,["synthetic"]]],"sum":"abc123"});
+    let mut wrong_delta = good.clone();
+    wrong_delta["edit"] = json!([[0,1,[{"usage":{"output":10}}]]]);
+    let mut misplaced = good.clone();
+    misplaced["path"] = json!("C:/src/other.rs");
+    std::fs::write(&audit, format!("{wrong_delta}\n")).unwrap();
+    std::fs::write(&other, format!("{misplaced}\n")).unwrap();
+    let adapter = OmpAdapter::new();
+    for file in [&audit, &other] {
+        assert!(matches!(
+            adapter.detect(file).unwrap(),
+            DetectOutcome::UnknownFormat { .. }
+        ));
+    }
+    std::fs::write(&audit, format!("{good}\n")).unwrap();
+    let (_db, s) = temp_storage("omp-audit-mixed");
+    let now = 1_800_000_000_000;
+    run_omp(&s, dir.path(), now);
+    let mixed_usage = json!({"type":"model_usage","id":"not-a-session","timestamp":"2026-11-17T00:00:01Z",
+        "provider":"test","model":"test","usage":{"input":1,"output":2,"cacheRead":0,"cacheWrite":0,"totalTokens":3}});
+    writeln!(
+        std::fs::OpenOptions::new()
+            .append(true)
+            .open(&audit)
+            .unwrap(),
+        "{wrong_delta}\n{mixed_usage}"
+    )
+    .unwrap();
+    run_omp(&s, dir.path(), now + 1);
+    let scalar = |sql| s.conn().query_row(sql, [], |r| r.get::<_, i64>(0)).unwrap();
+    assert_eq!(diag_count(&s, "invalid_change_audit_record"), 2);
+    assert_eq!(
+        scalar("SELECT COUNT(*) FROM source_files WHERE status='degraded'"),
+        1
+    );
+    assert_eq!(
+        scalar("SELECT COUNT(*) FROM source_files WHERE status='unsupported'"),
+        1
+    );
+    assert_eq!(scalar("SELECT COUNT(*) FROM usage_events"), 0);
 }
 
 #[test]

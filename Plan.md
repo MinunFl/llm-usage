@@ -2,7 +2,7 @@
 
 <a id="桌面用量客户端执行计划"></a>
 
-Version: 0.5.5. Reviewed against the current manifests, registered adapters, application
+Version: 0.5.6. Reviewed against the current manifests, registered adapters, application
 entry points, tests and design requirements on 2026-11-17. Windows 11 x64 remains the
 first desktop target; Linux/macOS CI is retained.
 
@@ -17,7 +17,7 @@ current work and unresolved limits, without the previous release/deployment narr
 | --- | --- |
 | Dependencies | Latest compatible direct npm/Cargo libraries and pnpm, synchronized locks, Jiff 1.0 API migration. Frozen installs and unified/browser checks pass. TypeScript 6 is retained because Astro/Svelte compiler consumers exclude 7. Two upstream low-severity npm findings have no compatible fix. |
 | Offline models and pricing | Qwen4-Max-Preview retains its identity and may use a labeled Qwen4-Max current reference when its own price is absent. Terminal Preview fallback and the OpenAI `codex-auto-review` → GPT-5.6 Luna API counterpart are implemented with a separate Luna snapshot. Custom provider names use exact-model official references after snapshot-priority selection; lower-priority currency conflicts no longer suppress the selected tariff. Copilot CLI provider-name/model-id strings lose one prefix for this source only before exact matching. Display mappings remain separate from pricing. Provider/channel/date/tier safeguards and saved historical estimates are retained; see [pricing requirements](docs/design/desktop-usage/pricing.md) and [current validation](docs/validation/desktop-usage/maintenance-current.md#copilot-composite-and-omp-1822). |
-| oh-my-pi | 18.22.0 `model_usage` imports as auxiliary model calls with independent provider/model/Usage/stopReason, including failed calls with unknown usage. `changes.jsonl` is excluded only when its filename and `call`/`change` audit shape match. All 216 real files are active, 835 auxiliary records match independent token recomputation, and old cursors replay without conflicts. Codex oversized recovery completes nine bounded scans with 256 calls/53,711,098 tokens and healthy sources. See [validation](docs/validation/desktop-usage/maintenance-current.md#copilot-composite-and-omp-1822). |
+| oh-my-pi | `model_usage` imports auxiliary calls, including failures with unknown usage. The [19.4.0 journal fix](docs/validation/desktop-usage/maintenance-current.md#omp-1940-change-journal) recognizes both verified `changes.jsonl` formats without counting them as usage. The native scan completed 225 files. Unchanged old audit files recover on collection without altering transcript usage. See [18.22.0 and Codex oversized validation](docs/validation/desktop-usage/maintenance-current.md#copilot-composite-and-omp-1822) for the independent usage comparisons. |
 | Model mappings | Versioned local JSON import and opt-in public feed refresh are implemented. Default-off downloads, three-day cache, effective intervals, retained conflicts, transactional stale-worker checks and metadata-only UI refresh preserve raw identity and prices. Core/app/browser and real Windows WebView2/IPC checks pass; see [validation](docs/validation/desktop-usage/model-aliases.md) and [requirements](docs/design/desktop-usage/model-aliases.md). |
 | Qoder CN VS Code | Independent 2.6.11 SQLite metadata reader, legacy Lingma discovery, WAL handling and request observations. Full-registry/old-cursor/bad-row/ownership/rollback regressions pass. The real release executable reads two native observations idempotently, with tokens/model-call counts unknown. Windows native GUI/IPC checks pass with isolated synthetic inputs. |
 | Zed | Reconciled OpenAI usage from the 1.30.2 local log appears in Overview, Trends and Details. Verified usage and matched calls go into the period containing the interval end. Settings can replace recoverable usage for a local source using recent days or exact hour boundaries. See [Zed validation](docs/validation/desktop-usage/agent-native-20261029.md#zed-1302-end-period). |
@@ -268,6 +268,7 @@ removes the separate Zed thread panel from Overview.
 Version 0.5.4 adds forced Zed recollection for recent calendar days or exact hour ranges.
 Version 0.5.5 counts verified Zed usage and log-matched calls in the hour or day containing the
 interval end.
+Version 0.5.6 recognizes the oh-my-pi 19.4.0 file-change journal without counting it as usage.
 The tag workflow verifies all six platform/architecture packages and
 creates a draft; publish only after matching its source, notes and uploaded package sizes/digests.
 Both public mapping endpoints and real Windows automatic HTTPS refresh/restart were verified

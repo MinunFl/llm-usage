@@ -19,7 +19,7 @@
 //!   tokensBefore/tokensAfter estimate context size; standalone usage was not observed.
 //! - ModelUsageEntry (18.22.0) records auxiliary model calls outside the transcript with
 //!   purpose/provider/model/Usage/stopReason. Invalid usage keeps the call with unknown tokens.
-//! - changes.jsonl contains file-edit call/change audit records, not model usage.
+//! - Verified changes.jsonl audit and selective-commit journal rows are not model usage.
 //! - Ignore observed title/title_change/credential_pin/session_init/
 //!   ttsr_injection/service_tier_change/custom/custom_message metadata entries.
 //! - ~/.omp/logs/omp.*.log contained context-size debug estimates, not per-call usage.
@@ -63,6 +63,8 @@ struct OmpParseContext {
     unknown_types: Vec<String>,
     #[serde(default)]
     invalid_audit_record: bool,
+    #[serde(default)]
+    change_audit: bool,
     /// Format basis known_version/latest_fallback; older contexts default to None.
     /// The V30 move does not recreate sources or reset cursors.
     #[serde(default)]
@@ -70,9 +72,9 @@ struct OmpParseContext {
 }
 
 pub(crate) fn unchecked_audit_context(stored: &StoredScanState) -> bool {
+    // Replay only old audit cursors. Transcript rules and event versions did not change.
     stored.parse_context.as_ref().is_some_and(|ctx| {
-        ctx.get("version_basis").is_some_and(|v| v.is_null())
-            && ctx.get("invalid_audit_record").is_none()
+        ctx.get("version_basis").is_some_and(|v| v.is_null()) && ctx.get("change_audit").is_none()
     })
 }
 
@@ -216,10 +218,7 @@ pub fn scan(
     now_ms: i64,
 ) -> Result<ScanOutcome, CoreError> {
     let replay = target.rescan
-        || (target
-            .path
-            .file_name()
-            .is_some_and(|n| n == "changes.jsonl")
+        || (super::super::detect::change_audit_path(&target.path)
             && unchecked_audit_context(stored));
     let cursor = restore_cursor(stored, target.generation, replay);
     let mut context = restore_context(stored, replay);
@@ -257,7 +256,24 @@ pub fn scan(
             ));
             continue;
         };
+        let is_audit = super::super::detect::change_audit_record(&target.path, &entry);
+        if raw.number == 1 {
+            context.change_audit = is_audit;
+        }
+        // A verified journal is not a transcript. Diagnose any row that departs from its shape.
         let entry_type = entry.get("type").and_then(|t| t.as_str()).unwrap_or("");
+        if context.change_audit {
+            if !is_audit {
+                context.invalid_audit_record = true;
+                diagnostics.push(diag(
+                    "invalid_change_audit_record",
+                    Some("type"),
+                    raw.number,
+                    "record does not match the file-change audit format",
+                ));
+            }
+            continue;
+        }
         match entry_type {
             "session" => {
                 if context.session_id.is_some() {
@@ -640,17 +656,14 @@ pub fn scan(
                     &mut diagnostics,
                 ));
             }
-            // changes.jsonl contains file-edit audit records, not model usage.
             "call" | "change" => {
-                if !super::super::detect::change_audit_record(&target.path, &entry) {
-                    context.invalid_audit_record = true;
-                    diagnostics.push(diag(
-                        "invalid_change_audit_record",
-                        Some("type"),
-                        raw.number,
-                        "record does not match the file-change audit format",
-                    ));
-                }
+                context.invalid_audit_record = true;
+                diagnostics.push(diag(
+                    "invalid_change_audit_record",
+                    Some("type"),
+                    raw.number,
+                    "file-change audit record outside a verified journal",
+                ));
             }
             "title"
             | "title_change"
@@ -697,14 +710,16 @@ pub fn scan(
         offset: outcome.next_offset,
         line_number: outcome.next_line_number,
     };
+    let invalid_json =
+        !outcome.bad_lines.is_empty() || diagnostics.iter().any(|d| d.code == "bad_json_line");
+    if context.change_audit && invalid_json {
+        context.invalid_audit_record = true;
+    }
     let degraded = context.invalid_audit_record
-        || !outcome.bad_lines.is_empty()
-        || diagnostics.iter().any(|d| {
-            matches!(
-                d.code.as_str(),
-                "bad_json_line" | "usage_shape_deviation" | "line_too_long"
-            )
-        });
+        || invalid_json
+        || diagnostics
+            .iter()
+            .any(|d| matches!(d.code.as_str(), "usage_shape_deviation" | "line_too_long"));
     Ok(ScanOutcome {
         status,
         cursor: Some(serde_json::to_value(new_cursor)?),

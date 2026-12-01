@@ -119,6 +119,31 @@ These are native scanner checks with isolated databases and one staged Codex fil
 constitute a native GUI run or a real-provider billing comparison. Original Agent sources and the active
 application database were not modified.
 
+<a id="omp-1940-change-journal"></a>
+
+## oh-my-pi 19.4.0 change journal
+
+On 2026-12-01, the main SQLite file contained one oh-my-pi source file marked unsupported without
+a checkpoint. A read-only native probe matched it to `changes.jsonl`: 146 file-change rows, none
+with model or usage fields. The probe did not open the application database's live WAL.
+
+The [v19.4.0 journal writer](https://github.com/can1357/oh-my-pi/blob/b28a3d938dfc2dc51a94c4e068e7f5041f77379a/packages/coding-agent/src/commit/selective/journal.ts)
+matches the published npm package source. Replayable changes carry an edit and checksum, plus
+a base or gap when needed. The writer uses a smaller record when snapshots cannot be stored and
+writes selective-commit metadata. The adapter now validates these and the legacy audit rows under
+the exact filename. It validates each row, never opens the referenced blobs, and reports malformed
+or mixed records instead of importing them as usage.
+
+Files without checkpoints are detected again on the next collection. Already consumed audit
+files recheck their old cursors without changing session parser versions or clearing diagnostics.
+With Windows x64 and Rust 1.100.0, 29 focused tests passed. Full-registry parallel tests recovered
+unchanged unsupported and degraded files, preserved the existing event and diagnostic history,
+and verified rollback when checkpoint writing failed.
+
+The read-only native scanner completed 225 files in an isolated database, with no unsupported
+files or diagnostics. A repeat scan added no events. The installed application and its live
+database were not changed, and the desktop GUI was not retested.
+
 ## Dependencies
 
 Direct package versions were checked against the npm and crates.io registries. npm and

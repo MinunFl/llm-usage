@@ -8,10 +8,11 @@
 //! - Registered header version: KnownVersion; unregistered/missing: LatestFallback,
 //!   trying the latest built-in parser with compatibility metadata.
 //! - `changes.jsonl` is a non-usage file-edit audit log only when its filename and
-//!   `call`/`change` record shape match; model_usage remains a session entry.
+//!   legacy audit or selective-commit journal record shape match.
 
 use crate::domain::VersionBasis;
 use crate::error::CoreError;
+use serde_json::Value;
 use std::path::Path;
 
 use crate::adapters::framework::DetectOutcome;
@@ -22,8 +23,91 @@ use super::versions;
 pub const OMP_FORMAT: &str = "omp-session-jsonl";
 pub const OMP_CHANGE_AUDIT_FORMAT: &str = "omp-change-audit-jsonl";
 
-pub(super) fn change_audit_record(path: &Path, row: &serde_json::Value) -> bool {
-    if path.file_name().is_none_or(|name| name != "changes.jsonl") {
+pub(super) fn change_audit_path(path: &Path) -> bool {
+    path.file_name().is_some_and(|name| name == "changes.jsonl")
+}
+
+fn nonempty_string(value: &Value) -> bool {
+    value.as_str().is_some_and(|s| !s.is_empty())
+}
+
+fn base36(s: &str) -> bool {
+    !s.is_empty()
+        && s.bytes()
+            .all(|b| b.is_ascii_digit() || b.is_ascii_lowercase())
+}
+
+fn blob_key(value: &Value) -> bool {
+    value
+        .as_str()
+        .and_then(|key| key.split_once('-'))
+        .is_some_and(|(len, hash)| base36(len) && base36(hash))
+}
+
+fn stored_delta(value: &Value) -> bool {
+    blob_key(value)
+        || value.as_array().is_some_and(|delta| {
+            delta.iter().all(|region| {
+                region
+                    .as_array()
+                    .is_some_and(|parts| match parts.as_slice() {
+                        [start, removed, inserted] => {
+                            start.is_u64()
+                                && removed.is_u64()
+                                && inserted
+                                    .as_array()
+                                    .is_some_and(|lines| lines.iter().all(Value::is_string))
+                        }
+                        _ => false,
+                    })
+            })
+        })
+}
+
+// v19.4.0 commit/selective/journal.ts writes file deltas and commit metadata, not usage.
+fn selective_commit_record(fields: &serde_json::Map<String, Value>, row: &Value) -> bool {
+    if !nonempty_string(&row["agent"]) || !row["at"].is_u64() {
+        return false;
+    }
+    let valid_fields = |record_field: fn(&str, &Value) -> bool| {
+        fields.iter().all(|(k, v)| match k.as_str() {
+            "type" | "agent" | "at" => true,
+            "parent" => nonempty_string(v),
+            k => record_field(k, v),
+        })
+    };
+    match row["type"].as_str() {
+        Some("change") => {
+            let has_edit = fields.contains_key("edit");
+            let has_base = fields.contains_key("base");
+            let has_gap = fields.contains_key("gap");
+            nonempty_string(&row["path"])
+                && nonempty_string(&row["tool"])
+                && has_edit == fields.contains_key("sum")
+                && (has_edit || !(has_base || has_gap))
+                && !(has_base && has_gap)
+                && valid_fields(|field, value| match field {
+                    "path" | "tool" => true,
+                    "base" => value.is_null() || blob_key(value),
+                    "edit" | "gap" => stored_delta(value),
+                    "sum" => value.as_str().is_some_and(|s| s == "-" || base36(s)),
+                    _ => false,
+                })
+        }
+        Some("commit") => {
+            row["sha"].as_str().is_some_and(|s| {
+                matches!(s.len(), 40 | 64) && s.bytes().all(|b| b.is_ascii_hexdigit())
+            }) && row["paths"]
+                .as_array()
+                .is_some_and(|paths| !paths.is_empty() && paths.iter().all(nonempty_string))
+                && valid_fields(|field, _| matches!(field, "sha" | "paths"))
+        }
+        _ => false,
+    }
+}
+
+pub(super) fn change_audit_record(path: &Path, row: &Value) -> bool {
+    if !change_audit_path(path) {
         return false;
     }
     let Some(fields) = row.as_object() else {
@@ -41,7 +125,7 @@ pub(super) fn change_audit_record(path: &Path, row: &serde_json::Value) -> bool 
                 })
         }
         Some("change") => {
-            ["path", "at", "before", "after"]
+            (["path", "at", "before", "after"]
                 .iter()
                 .all(|k| fields.contains_key(*k))
                 && fields.iter().all(|(k, v)| match k.as_str() {
@@ -51,8 +135,10 @@ pub(super) fn change_audit_record(path: &Path, row: &serde_json::Value) -> bool 
                         v.is_null() || v.is_string() || v.as_object().is_some_and(|o| o.is_empty())
                     }
                     _ => false,
-                })
+                }))
+                || selective_commit_record(fields, row)
         }
+        Some("commit") => selective_commit_record(fields, row),
         _ => false,
     }
 }

@@ -224,7 +224,7 @@
       ]
     },
     "desktop/src-tauri/Cargo.toml": {
-      "codeHash": "265c8b36314f8780654ee615f5d2a0ccb0776b20413d8beb7ae131a11db93edb",
+      "codeHash": "36f3e77857ec1051527eafd538401b0e96782518a26256cc8b54001a64e656a1",
       "comments": [
         {
           "id": "6b9f8559a21a75a8",
@@ -264,7 +264,7 @@
       ]
     },
     "desktop/src-tauri/crates/core/Cargo.toml": {
-      "codeHash": "3f17339d542cc65cfb6c691c392081a5af7e0738bdbcfd2746a47bd465bcaf84",
+      "codeHash": "c1a645ca88ee7fa716234511b79211cd3627ddecaefc94d3f6d9903a91898659",
       "comments": [
         {
           "id": "e82798efdbcdcbfa",
@@ -21355,7 +21355,7 @@
       ]
     },
     "desktop/src-tauri/crates/core/src/adapters/omp/detect.rs": {
-      "codeHash": "2471c3e13293496b7f8e7135628ae13e24205f882bea0df523a1b036902cf563",
+      "codeHash": "53616112eb32b2641291ef0f7373c5c985192aeab9b63af43bbc947ec4d876f5",
       "comments": [
         {
           "id": "8fbe026ed4d475de",
@@ -21428,50 +21428,57 @@
           "zh": "//! - 仅当文件名和"
         },
         {
-          "id": "129fa5675eae7df9",
+          "id": "ce3f1506f2653282",
           "line": 11,
           "kind": "line",
-          "en": "//!   `call`/`change` record shape match; model_usage remains a session entry.",
-          "zh": "//!   `call`/`change` 记录形状同时匹配时，`changes.jsonl` 才按非用量文件变更审计日志处理；`model_usage` 仍是会话条目。"
+          "en": "//!   legacy audit or selective-commit journal record shape match.",
+          "zh": "//!   旧版审计记录或选择性提交日志的结构匹配。"
+        },
+        {
+          "id": "daabbb2a12b4658c",
+          "line": 67,
+          "kind": "line",
+          "en": "// v19.4.0 commit/selective/journal.ts writes file deltas and commit metadata, not usage.",
+          "zh": "// v19.4.0 的 commit/selective/journal.ts 写入文件差异和提交元数据，不记录用量。"
         },
         {
           "id": "9ad4778b8c4b2a43",
-          "line": 60,
+          "line": 146,
           "kind": "line",
           "en": "/// Detect an omp session file and select through its version registry.",
           "zh": "/// 探测一个 omp 会话文件并按注册表分派。"
         },
         {
           "id": "24a586ed615f62a5",
-          "line": 62,
+          "line": 148,
           "kind": "line",
           "en": "// Native omp files begin with title v=1 before session; locate the header within four lines.",
           "zh": "// omp 文件首行为 title（v=1），session 头在其后；有界读前 4 行定位。"
         },
         {
           "id": "b3a53f88681bdcf3",
-          "line": 84,
+          "line": 170,
           "kind": "line",
           "en": "// Exclude file-change audit logs only when their filename and record shape both match.",
           "zh": "// 仅在文件名与记录形状同时匹配时，排除文件变更审计日志。"
         },
         {
           "id": "aa7cc57e7eb574d3",
-          "line": 105,
+          "line": 191,
           "kind": "line",
           "en": "// With known product identity/input format, select through the registry; missing/unregistered",
           "zh": "// Agent 身份/输入类型已确认，按注册表分派；未收录/缺失版本回退最新"
         },
         {
           "id": "49c29560044d0102",
-          "line": 106,
+          "line": 192,
           "kind": "line",
           "en": "// versions try the latest parser with compatibility metadata. Older omp formats remain unverified (V30).",
           "zh": "// 内置解析器并带兼容标记（V30；omp 旧版格式尚未核验，不直接拒绝）。"
         },
         {
           "id": "1743947a121e5a91",
-          "line": 115,
+          "line": 201,
           "kind": "line",
           "en": "// Title without a session header in four lines may still be writing; retry next scan.",
           "zh": "// 有 title 但前 4 行内无 session 头：可能仍在首次写入中，下轮重探。"
@@ -21479,7 +21486,7 @@
       ]
     },
     "desktop/src-tauri/crates/core/src/adapters/omp/mod.rs": {
-      "codeHash": "f7feb0bef2c62f847aef019a875ed6c26948d1c8f8e15ee383303fbbbb206ce6",
+      "codeHash": "3405fd5cce8cfc84a2fcbf0d16f150644cb3de6540105f890aff32826aaeb004",
       "comments": [
         {
           "id": "726ea5ce182438cf",
@@ -21762,7 +21769,7 @@
       ]
     },
     "desktop/src-tauri/crates/core/src/adapters/omp/versions/session_v3.rs": {
-      "codeHash": "9df5aa053c90815de2630637b3de5be31015dbb3a71b4698f14d7b8b6cf2a921",
+      "codeHash": "cfbf7b92e8ced16287bf7984e2b5f7a7259e8ff0121ff428925d612539d83862",
       "comments": [
         {
           "id": "14cc9553f58e825c",
@@ -21912,11 +21919,11 @@
           "zh": "//!   purpose/provider/model/Usage/stopReason。无效 usage 保留调用和未知 token。"
         },
         {
-          "id": "d6116ff52610376e",
+          "id": "67615aa37f7a914f",
           "line": 22,
           "kind": "line",
-          "en": "//! - changes.jsonl contains file-edit call/change audit records, not model usage.",
-          "zh": "//! - changes.jsonl 包含文件变更 call/change 审计记录，不是模型用量。"
+          "en": "//! - Verified changes.jsonl audit and selective-commit journal rows are not model usage.",
+          "zh": "//! - 已核验的 changes.jsonl 审计和选择性提交记录不属于模型用量。"
         },
         {
           "id": "db2dc1866caec423",
@@ -22011,280 +22018,287 @@
         },
         {
           "id": "702160b3204002c5",
-          "line": 66,
+          "line": 68,
           "kind": "line",
           "en": "/// Format basis known_version/latest_fallback; older contexts default to None.",
           "zh": "/// 版本选择依据（known_version / latest_fallback）；旧解析上下文缺省为 None，"
         },
         {
           "id": "f8d3f50065c1ad9a",
-          "line": 67,
+          "line": 69,
           "kind": "line",
           "en": "/// The V30 move does not recreate sources or reset cursors.",
           "zh": "/// V30 目录迁移不重建来源、不重置游标。"
         },
         {
+          "id": "bfe54182e90418cd",
+          "line": 75,
+          "kind": "line",
+          "en": "// Replay only old audit cursors. Transcript rules and event versions did not change.",
+          "zh": "// 只重放旧审计游标。会话读取规则和事件版本不变。"
+        },
+        {
           "id": "1189d5d7fd439bc2",
-          "line": 110,
+          "line": 112,
           "kind": "line",
           "en": "/// Entry key in the omp namespace.",
           "zh": "/// omp 命名空间下的条目键。"
         },
         {
           "id": "a55e4f272c37c112",
-          "line": 115,
+          "line": 117,
           "kind": "line",
           "en": "/// Round float milliseconds to i64; nonfinite/negative/overflow values return None for diagnostics.",
           "zh": "/// 浮点毫秒 → i64 毫秒（四舍五入）；非有限/负值/溢出返回 None（调用方记诊断）。"
         },
         {
           "id": "931121e2e5d8e465",
-          "line": 129,
+          "line": 131,
           "kind": "line",
           "en": "/// Check the ts_uuid path shape, such as 2026-08-21T02-19-22-638Z_01a0221d-....",
           "zh": "/// `<ts>_<uuid>` 形状判定（如 `2026-08-21T02-19-22-638Z_01a0221d-...`）："
         },
         {
           "id": "43a12734cc05729e",
-          "line": 130,
+          "line": 132,
           "kind": "line",
           "en": "/// Require a digit-leading timestamp with T and a sufficiently long hex-leading ID suffix.",
           "zh": "/// 时间戳须以数字开头且含 T；ID 后缀须达到指定长度并以十六进制字符开头。"
         },
         {
           "id": "72a76b7f3f8a6eee",
-          "line": 131,
+          "line": 133,
           "kind": "line",
           "en": "/// All 58 checked main filenames match; subagent filenames/intermediate name directories do not.",
           "zh": "/// 本机 58 文件实读：主会话文件名全部匹配，子 Agent 文件名与中间目录均不匹配。"
         },
         {
           "id": "9edca4994925d2fd",
-          "line": 145,
+          "line": 147,
           "kind": "line",
           "en": "/// Main filename follows ts_uuid.jsonl after removing the extension.",
           "zh": "/// 主会话文件名 `<ts>_<uuid>.jsonl`（剥扩展名后同上形状）。"
         },
         {
           "id": "bf34bc60b8e3ee09",
-          "line": 153,
+          "line": 155,
           "kind": "line",
           "en": "/// For a non-main filename, select the nearest ts_uuid ancestor directory",
           "zh": "/// 子 Agent 判定：文件名不是 `<ts>_<uuid>.jsonl` 形状时，父会话 UUID 取最近的"
         },
         {
           "id": "72b789da73846c45",
-          "line": 154,
+          "line": 156,
           "kind": "line",
           "en": "/// and take the ID after its first underscore as parent session identity.",
           "zh": "/// `<ts>_<uuid>` 形状祖先目录名（首个下划线之后部分）。嵌套子 Agent（Named/ 目录）"
         },
         {
           "id": "1acc62b7c1856bf7",
-          "line": 155,
+          "line": 157,
           "kind": "line",
           "en": "/// Nested named directories do not become session IDs.",
           "zh": "/// 隔代不归名，归到最近的会话目录。"
         },
         {
           "id": "6dc2e7c6b0572048",
-          "line": 172,
+          "line": 174,
           "kind": "line",
           "en": "/// Construct omp events with rounded duration/ttft; share other mappings with pi.",
           "zh": "/// omp 会话事件构造：duration/ttft 浮点毫秒取整；其余与 pi 共享。"
         },
         {
           "id": "9e49321a377fea18",
-          "line": 173,
+          "line": 175,
           "kind": "line",
           "en": "/// V30 parse context selects known_version/latest_fallback,",
           "zh": "/// V30：版本选择依据（known_version / latest_fallback）取自解析上下文，"
         },
         {
           "id": "2b73ec0b9f61821d",
-          "line": 174,
+          "line": 176,
           "kind": "line",
           "en": "/// passed to storage through the shared pi-family constructor.",
           "zh": "/// 经 pi 家族共享构造器随事件落库。"
         },
         {
           "id": "4159f167461cf196",
-          "line": 195,
+          "line": 197,
           "kind": "line",
           "en": "// Prefer header parentSession; otherwise use the parent identified from the path.",
           "zh": "// 头里的 parentSession（fork）优先；否则用目录推定的父会话。"
         },
         {
           "id": "efd8be0bdad44e52",
-          "line": 211,
+          "line": 213,
           "kind": "line",
           "en": "/// Scan omp session JSONL, dispatched by OmpAdapter::scan.",
           "zh": "/// 增量扫描一个 omp session JSONL 文件（统一入口 `OmpAdapter::scan` 分派到本实现）。"
         },
         {
           "id": "2f305a2073a39a4e",
-          "line": 229,
+          "line": 228,
           "kind": "line",
           "en": "// Identify subagents from filename/ancestor shapes without depending on root paths",
           "zh": "// 子 Agent 判定：按文件名/祖先目录的 <ts>_<uuid> 形状（不依赖根路径，"
         },
         {
           "id": "06cc77109815974b",
-          "line": 230,
+          "line": 229,
           "kind": "line",
           "en": "// or separator differences between enumeration and normalized paths.",
           "zh": "// 避免规范化路径与枚举路径的分隔符差异）。"
         },
         {
+          "id": "078b0dd797870cb3",
+          "line": 263,
+          "kind": "line",
+          "en": "// A verified journal is not a transcript. Diagnose any row that departs from its shape.",
+          "zh": "// 已确认是审计日志时，偏离其结构的记录均须诊断，不按会话读取。"
+        },
+        {
           "id": "e35c279b8d35b5d5",
-          "line": 272,
+          "line": 288,
           "kind": "line",
           "en": "// Detection/scanning share the registry; registered versions use mapped implementations.",
           "zh": "// 版本分派（探测/扫描同一注册表）：已收录按映射；未收录/缺失回退"
         },
         {
           "id": "98de8c02ed36164b",
-          "line": 273,
+          "line": 289,
           "kind": "line",
           "en": "// Unknown/missing versions keep a compatibility marker and continue parsing.",
           "zh": "// 本实现（当前最新）继续解析并带兼容标记，不直接拒绝（V30；"
         },
         {
           "id": "303dac1bd4f15f42",
-          "line": 274,
+          "line": 290,
           "kind": "line",
           "en": "// Older omp formats lack the independently checked incompatible rules used by pi.",
           "zh": "// omp 旧版落盘格式尚未核验，与 pi 的 fail closed 分支不同）。"
         },
         {
           "id": "25a596bd137071aa",
-          "line": 291,
+          "line": 307,
           "kind": "line",
           "en": "// Three native redacted datasets use combined model_change.model",
           "zh": "// 本机真实形状（3 个脱敏 测试数据 一致）：`model` 为"
         },
         {
           "id": "f6924d1e29aa8c8b",
-          "line": 292,
+          "line": 308,
           "kind": "line",
           "en": "// as provider/model. Separate modelId/provider fields remain a compatibility fallback",
           "zh": "// \"provider/model\" 组合字段；pi 继承形状 modelId/provider"
         },
         {
           "id": "9862c8e4ac096bf0",
-          "line": 293,
+          "line": 309,
           "kind": "line",
           "en": "// without local omp acceptance for that shape.",
           "zh": "// 分字段作后备（omp 本机未观测）。"
         },
         {
           "id": "fadeb08109028ce9",
-          "line": 391,
+          "line": 407,
           "kind": "line",
           "en": "// Missing or invalid assistant usage still counts an observed call",
           "zh": "// assistant 用量缺失或格式错误时，仍计一次已观察到的调用，"
         },
         {
           "id": "cd9b098ccbcaf149",
-          "line": 392,
+          "line": 408,
           "kind": "line",
           "en": "// with unknown tokens; all 8752 checked local assistant entries carry usage.",
           "zh": "// 计调用数，token 全未知（不补零）。本机 8752 条均带 usage。"
         },
         {
           "id": "af55ec1ae32f09de",
-          "line": 417,
+          "line": 433,
           "kind": "line",
           "en": "// Tool execution usage maps to auxiliary consumption.",
           "zh": "// 工具执行自身的 usage（不进主上下文记账）→ 辅助调用。"
         },
         {
           "id": "2dd1b3c16c8afbb1",
-          "line": 418,
+          "line": 434,
           "kind": "line",
           "en": "// All 6643 checked local toolResult entries lack usage.",
           "zh": "// 本机 6643 条均无 usage。"
         },
         {
           "id": "26fe45aba8a10f0e",
-          "line": 468,
+          "line": 484,
           "kind": "line",
           "en": "// ModelUsageEntry records an auxiliary model call outside the conversation transcript.",
           "zh": "// ModelUsageEntry 记录会话外的辅助模型调用。"
         },
         {
           "id": "7e533aa70bde1bf7",
-          "line": 469,
+          "line": 485,
           "kind": "line",
           "en": "// Failed calls still count; invalid usage stays unknown rather than becoming zero.",
           "zh": "// 失败调用仍计数；无效 usage 保持未知，不补零。"
         },
         {
           "id": "3414fa1465580a0c",
-          "line": 538,
+          "line": 554,
           "kind": "line",
           "en": "// Standalone usage such as cache_warm is auxiliary with its own provider/model.",
           "zh": "// 独立 usage 条目（kind 如 cache_warm）：辅助调用，provider/model 自有字段。"
         },
         {
           "id": "f6a113995edaa359",
-          "line": 539,
+          "line": 555,
           "kind": "line",
           "en": "// The pi-compatible path exists without native omp samples for it.",
           "zh": "// 本机未出现，仍按与 pi 相同的规则支持。"
         },
         {
           "id": "e1770a9c17961af1",
-          "line": 587,
+          "line": 603,
           "kind": "line",
           "en": "// Optional compaction/branch_summary usage tracks preceding model_change ownership.",
           "zh": "// 总结/分支总结调用（usage 可选）：无模型字段，按不晚于它的"
         },
         {
           "id": "aa5a4bfcd5eb670e",
-          "line": 588,
+          "line": 604,
           "kind": "line",
           "en": "// The checked 37 compaction and 2 branch_summary entries have no usage;",
           "zh": "// model_change 归属。本机 37 条 compaction / 2 条 branch_summary"
         },
         {
           "id": "85985a2cf657d7c4",
-          "line": 589,
+          "line": 605,
           "kind": "line",
           "en": "// tokensBefore/tokensAfter are context estimates and do not count as consumption.",
           "zh": "// 均无 usage（tokensBefore/tokensAfter 是上下文估算，不计账）。"
         },
         {
-          "id": "3a117f04491951e9",
-          "line": 643,
-          "kind": "line",
-          "en": "// changes.jsonl contains file-edit audit records, not model usage.",
-          "zh": "// changes.jsonl 包含文件变更审计记录，不是模型用量。"
-        },
-        {
           "id": "75d49f39f8e4bb9f",
-          "line": 763,
+          "line": 778,
           "kind": "line",
           "en": "// Intermediate directories lacking ts_uuid shape do not establish a subagent parent.",
           "zh": "// 非 <ts>_<uuid> 形状的中间目录不判为子 Agent 父级。"
         },
         {
           "id": "f6be3042cfa1786a",
-          "line": 766,
+          "line": 781,
           "kind": "line",
           "en": "// An underscore alone without timestamp shape must not identify a session directory.",
           "zh": "// 带下划线但非时间戳形状的目录名不误判。"
         },
         {
           "id": "f6bf18571b7d65f5",
-          "line": 787,
+          "line": 802,
           "kind": "line",
           "en": "// Older contexts without version_basis deserialize successfully to None.",
           "zh": "// 旧解析上下文（无 version_basis 字段）反序列化不失败，basis 为 None；"
         },
         {
           "id": "13e0c5430e39ec33",
-          "line": 788,
+          "line": 803,
           "kind": "line",
           "en": "// The V30 directory move does not recreate sources or reset cursors.",
           "zh": "// V30 目录迁移不重建来源、不重置游标。"
@@ -46579,7 +46593,7 @@
       ]
     },
     "desktop/src-tauri/crates/core/tests/omp_gaps_synthetic.rs": {
-      "codeHash": "6ca9d068f3e57199d8c01a18c2ef4f19a44389f02049ad5488d8c464079b9d10",
+      "codeHash": "c78ac7bec3eb118622967e9af2a21ffeacc92446d09c71e82c092b17d5ef4e41",
       "comments": [
         {
           "id": "c1034bb35ea1f964",
