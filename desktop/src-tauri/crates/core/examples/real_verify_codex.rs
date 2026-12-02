@@ -50,6 +50,7 @@ fn main() {
         let mut matched = 0u64;
         let mut mismatched = 0u64;
         let mut no_snapshot = 0u64;
+        let mut incomplete_coverage = 0u64;
         for f in &report.files {
             if f.status == "complete" {
                 files_complete += 1;
@@ -65,14 +66,16 @@ fn main() {
             match r.verdict.as_str() {
                 "matched" => matched += 1,
                 "no_snapshot" => no_snapshot += 1,
-                _ => mismatched += 1,
+                "mismatch" => mismatched += 1,
+                "snapshot_only" | "history_prefix" => incomplete_coverage += 1,
+                verdict => panic!("unexpected Codex reconciliation verdict: {verdict}"),
             }
         }
         println!("source_files_complete={files_complete} other_status={files_other}");
         println!(
             "lines_read={lines} records_seen={records} events={events} diagnostics={diagnostics}"
         );
-        println!("reconcile matched={matched} mismatch={mismatched} no_snapshot={no_snapshot}");
+        println!("reconcile matched={matched} mismatch={mismatched} no_snapshot={no_snapshot} incomplete_coverage={incomplete_coverage}");
         if let Some(o) = &report.outcome {
             println!(
                 "batch added={} updated={} unchanged={} skipped={} conflicts={} revision={}",

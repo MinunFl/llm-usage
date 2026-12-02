@@ -5,6 +5,19 @@ use crate::adapters::usage_map::{finish, sub_checked, MappedUsage};
 use crate::domain::{FieldQuality as Q, TokenQuality, TokenUsage};
 use crate::metrics::Contradiction;
 
+pub(super) fn diagnostic_record_type(value: &str) -> &str {
+    if !value.is_empty()
+        && value.len() <= 64
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_')
+    {
+        value
+    } else {
+        "<invalid-type>"
+    }
+}
+
 /// Cumulative snapshots are comparisons only; per-record read errors determine file health.
 pub(crate) fn is_record_error(diagnostic: &crate::ingest::DiagnosticInput) -> bool {
     matches!(
@@ -38,7 +51,7 @@ pub struct CodexUsage {
 /// cached is an input subset (319/319 native samples); reasoning is an output subset;
 /// total=input+output. Cache-write inclusion is a schema-based mapping assumption:
 /// native samples cover cache_write=0 only. Diagnose contradictions instead of hiding them with max(0, ...).
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct CodexRecordUsage {
     pub input_tokens: i64,
     pub cached_input_tokens: i64,

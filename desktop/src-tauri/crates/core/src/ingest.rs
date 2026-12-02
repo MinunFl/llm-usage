@@ -856,7 +856,7 @@ fn codex_inherited_carry_upgrade(
 ) -> bool {
     matches!(
         event.parser_version.as_str(),
-        "codex-rollout-6" | "codex-rollout-7" | "codex-rollout-8"
+        "codex-rollout-6" | "codex-rollout-7" | "codex-rollout-8" | "codex-rollout-9"
     ) && codex_inherited_carry_match(old, event, carries)
 }
 

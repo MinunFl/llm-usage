@@ -353,6 +353,8 @@ fn capability_table_is_structured_and_complete() {
     assert_eq!(
         json["supported_versions"],
         serde_json::json!([
+            "0.171.0-alpha.13.2",
+            "0.166.0-alpha.5.1",
             "0.159.0-alpha.12.1",
             "0.160.0",
             "0.160.1",

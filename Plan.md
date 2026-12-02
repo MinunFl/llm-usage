@@ -2,7 +2,7 @@
 
 <a id="桌面用量客户端执行计划"></a>
 
-Version: 0.5.7. Release dependencies and offline model data were reviewed on 2026-12-02.
+Version: 0.5.8. Release dependencies and offline model data were reviewed on 2026-12-02.
 Windows 11 x64 remains the first desktop target; Linux/macOS CI is retained.
 
 The documentation deployment is complete, as confirmed by the user. Completed delivery

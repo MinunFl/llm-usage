@@ -25,7 +25,7 @@ use crate::domain::{
 use crate::error::CoreError;
 use crate::ingest::DiagnosticInput;
 use serde::{Deserialize, Serialize};
-use std::collections::HashSet;
+use std::collections::HashMap;
 
 use super::super::reader::read_jsonl;
 use crate::adapters::framework::{
@@ -36,7 +36,7 @@ use crate::adapters::jsonl::{JsonlCursor, StopReason};
 use super::super::common::{map_codex_record, CodexRecordUsage};
 
 // Registry rule changes replay consumed files; retain cumulative mismatches and per-call errors across batches.
-pub const CODEX_PARSER_VERSION: &str = "codex-rollout-8";
+pub const CODEX_PARSER_VERSION: &str = "codex-rollout-9";
 const MAX_REASONABLE_TOKEN: i64 = crate::domain::MAX_TOKEN_VALUE;
 
 /// Six usage-field sums for snapshot/carried reconciliation; i128 protects additions.
@@ -76,6 +76,15 @@ struct SnapshotState {
     ts_ms: i64,
 }
 
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
+struct ComparisonPoint {
+    line: u64,
+    snapshot: i64,
+    detail: i128,
+    carried: i128,
+    calls: u64,
+}
+
 /// Persisted model state, cumulative baseline, reconciliation sums and version basis.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 struct CodexParseContext {
@@ -93,6 +102,16 @@ struct CodexParseContext {
     sum_per_call: UsageSums,
     sum_carried: UsageSums,
     final_snapshot: Option<SnapshotState>,
+    #[serde(default)]
+    has_history_base: bool,
+    #[serde(default)]
+    prefix_anchor: Option<ComparisonPoint>,
+    #[serde(default)]
+    comparison: Option<ComparisonPoint>,
+    #[serde(default)]
+    last_reported_line: Option<u64>,
+    #[serde(default)]
+    last_detail: Option<(String, CodexRecordUsage)>,
     turns_started: u64,
     turns_completed: u64,
     turns_aborted: u64,
@@ -108,6 +127,67 @@ struct CodexParseContext {
     /// matching stored digest when the original owning thread is also available.
     #[serde(default)]
     inherited_carries: Vec<InheritedCarry>,
+}
+
+impl CodexParseContext {
+    fn reconcile(&mut self) -> (Reconciliation, Option<DiagnosticInput>) {
+        let point = self.comparison.unwrap_or(ComparisonPoint {
+            detail: self.sum_per_call.total,
+            carried: self.sum_carried.total,
+            ..Default::default()
+        });
+        let anchor = self
+            .prefix_anchor
+            .filter(|a| point.calls > 0 && a.line < point.line);
+        let start = anchor.unwrap_or_default();
+        let detail = point.detail - start.detail;
+        let carried = point.carried - start.carried;
+        let snapshot = self.comparison.map(|p| p.snapshot - start.snapshot);
+        let (verdict, difference, message) = match snapshot {
+            None => ("no_snapshot", None, None),
+            Some(_) if point.calls == 0 => ("snapshot_only", None, Some(format!(
+                "cumulative snapshot {} has no preceding per-call detail in this file; attributable usage is unknown",
+                point.snapshot))),
+            Some(_) if self.prefix_anchor.is_some() && anchor.is_none() => ("history_prefix", None, None),
+            Some(total) => {
+                let diff = detail - i128::from(total) - carried;
+                if diff == 0 {
+                    ("matched", Some(0), None)
+                } else {
+                    let interval = if anchor.is_some() { "since the opening snapshot" } else { "from the file start" };
+                    ("mismatch", Some(diff), Some(format!(
+                        "through line {} {interval}: per-call sum {detail} differs from snapshot {total} + compaction carried {carried} (diff {diff})",
+                        point.line)))
+                }
+            }
+        };
+        let notice = message
+            .filter(|_| self.last_reported_line != Some(point.line))
+            .map(|message| {
+                let code = if verdict == "mismatch" {
+                    "reconcile_mismatch"
+                } else {
+                    "snapshot_only"
+                };
+                diag(code, Some("total_tokens"), point.line, &message)
+            });
+        self.last_reported_line = self.comparison.map(|p| p.line);
+        let report = Reconciliation {
+            series: if anchor.is_some() {
+                "session_cumulative_since_first_snapshot"
+            } else {
+                "session_cumulative_snapshot"
+            }
+            .into(),
+            detail_sum: detail.min(i128::from(i64::MAX)) as i64,
+            snapshot_final: snapshot,
+            carried_sum: carried.min(i128::from(i64::MAX)) as i64,
+            difference: difference
+                .map(|v| v.clamp(i128::from(i64::MIN), i128::from(i64::MAX)) as i64),
+            verdict: verdict.into(),
+        };
+        (report, notice)
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -303,7 +383,11 @@ pub fn scan(
     let mut diagnostics: Vec<DiagnosticInput> = Vec::new();
     let mut reconciliations: Vec<Reconciliation> = Vec::new();
     let mut records_seen: u64 = 0;
-    let mut emitted_ids: HashSet<String> = HashSet::new();
+    let mut emitted_ids = HashMap::new();
+    if let Some((id, usage)) = &context.last_detail {
+        emitted_ids.insert(id.clone(), *usage);
+    }
+    let mut out_of_order: Option<(u64, u64, u64)> = None;
     let outcome = read_jsonl(
         &target.path,
         cursor.offset,
@@ -333,10 +417,7 @@ pub fn scan(
             continue;
         };
         let record_type = line.get("type").and_then(|t| t.as_str()).unwrap_or("");
-        let payload = line
-            .get("payload")
-            .cloned()
-            .unwrap_or(serde_json::Value::Null);
+        let payload = &line["payload"];
         match record_type {
             "session_meta" => {
                 if context.cli_version.is_some() {
@@ -348,18 +429,25 @@ pub fn scan(
                     ));
                     continue;
                 }
-                let version = json_str(&payload, "cli_version");
+                let version = json_str(payload, "cli_version");
                 // Detection/scanning share registry selection: known versions map to implementations,
                 // unknown/missing versions try this latest reader with compatibility metadata (V17/V30).
                 let selection = super::super::versions::select(version);
                 context.version_basis = Some(selection.basis);
                 context.cli_version = version.map(str::to_string);
-                context.thread_id = json_str(&payload, "id")
-                    .or_else(|| json_str(&payload, "session_id"))
+                let base = &payload["history_base"];
+                context.has_history_base = json_str(payload, "history_mode") == Some("paginated")
+                    && json_str(base, "thread_id").is_some_and(|s| !s.is_empty())
+                    && base["end_ordinal_exclusive"]
+                        .as_u64()
+                        .is_some_and(|n| n > 0)
+                    && base["end_byte_offset"].as_u64().is_some_and(|n| n > 0);
+                context.thread_id = json_str(payload, "id")
+                    .or_else(|| json_str(payload, "session_id"))
                     .map(str::to_string);
-                context.parent_thread = json_str(&payload, "parent_thread_id").map(str::to_string);
-                context.originator = json_str(&payload, "originator").map(str::to_string);
-                context.model_provider = json_str(&payload, "model_provider").map(str::to_string);
+                context.parent_thread = json_str(payload, "parent_thread_id").map(str::to_string);
+                context.originator = json_str(payload, "originator").map(str::to_string);
+                context.model_provider = json_str(payload, "model_provider").map(str::to_string);
                 let subagent_source = payload
                     .get("source")
                     .map(|s| s.is_object() && s.get("subagent").is_some())
@@ -372,12 +460,12 @@ pub fn scan(
                     }
                     .to_string(),
                 );
-                context.session_started_ms = json_str(&payload, "timestamp")
+                context.session_started_ms = json_str(payload, "timestamp")
                     .and_then(|s| s.parse::<jiff::Timestamp>().ok())
                     .map(|t| t.as_millisecond());
             }
             "turn_context" => {
-                if let Some(model) = json_str(&payload, "model") {
+                if let Some(model) = json_str(payload, "model") {
                     context.model = Some(model.to_string());
                 }
             }
@@ -401,15 +489,18 @@ pub fn scan(
                     continue;
                 };
                 let ids = UsageRecordIds {
-                    response_id: json_str(&payload, "response_id"),
-                    thread_id: json_str(&payload, "thread_id"),
-                    session_id: json_str(&payload, "session_id"),
+                    response_id: json_str(payload, "response_id"),
+                    thread_id: json_str(payload, "thread_id"),
+                    session_id: json_str(payload, "session_id"),
                 };
                 // Emit events for ingest identity/conflict resolution; reconciliation sums count
                 // each response_id once per run so repeated finals do not duplicate those sums.
                 // Appended cross-run repeats/conflicts remain visible through conflicts and reconcile_mismatch diagnostics.
                 let first_sighting = match ids.response_id {
-                    Some(rid) => emitted_ids.insert(rid.to_string()),
+                    Some(rid) => {
+                        context.last_detail = Some((rid.to_string(), usage));
+                        emitted_ids.insert(rid.to_string(), usage).is_none()
+                    }
                     None => true,
                 };
                 if first_sighting {
@@ -431,23 +522,21 @@ pub fn scan(
                 context.compacted_since_snapshot = true;
                 let carried = payload
                     .get("latest_token_usage_record")
-                    .filter(|value| !value.is_null())
-                    .cloned();
+                    .filter(|value| !value.is_null());
                 if let Some(carried) = carried {
                     match carried.get("usage").and_then(parse_usage) {
                         Some(usage) => {
-                            if let (Some(owner), Some(current)) = (
-                                json_str(&carried, "thread_id"),
-                                context.thread_id.as_deref(),
-                            ) {
+                            if let (Some(owner), Some(current)) =
+                                (json_str(carried, "thread_id"), context.thread_id.as_deref())
+                            {
                                 if owner != current {
                                     if let Some((occurred_ms, source_time)) =
                                         parse_envelope_ts(&line)
                                     {
                                         let ids = UsageRecordIds {
-                                            response_id: json_str(&carried, "response_id"),
+                                            response_id: json_str(carried, "response_id"),
                                             thread_id: Some(owner),
-                                            session_id: json_str(&carried, "session_id"),
+                                            session_id: json_str(carried, "session_id"),
                                         };
                                         if ids.response_id.is_some() {
                                             let mut prior = build_usage_event(
@@ -474,10 +563,10 @@ pub fn scan(
                                 }
                             }
                             context.sum_carried.add(&usage);
-                            let rid = json_str(&carried, "response_id");
+                            let rid = json_str(carried, "response_id");
                             // A carried record normally also exists in the detailed stream. If absent,
                             // emit a recovery event with diagnostics so reconciliation exposes the difference.
-                            if !rid.map(|r| emitted_ids.contains(r)).unwrap_or(false) {
+                            if rid.and_then(|r| emitted_ids.get(r)) != Some(&usage) {
                                 diagnostics.push(diag(
                                     "compacted_carried_not_in_stream",
                                     Some("latest_token_usage_record"),
@@ -487,8 +576,8 @@ pub fn scan(
                                 if let Some((occurred_ms, source_time)) = parse_envelope_ts(&line) {
                                     let ids = UsageRecordIds {
                                         response_id: rid,
-                                        thread_id: json_str(&carried, "thread_id"),
-                                        session_id: json_str(&carried, "session_id"),
+                                        thread_id: json_str(carried, "thread_id"),
+                                        session_id: json_str(carried, "session_id"),
                                     };
                                     events.push(build_usage_event(
                                         target,
@@ -517,7 +606,7 @@ pub fn scan(
                 let sub = payload.get("type").and_then(|t| t.as_str()).unwrap_or("");
                 match sub {
                     "token_count" => {
-                        if super::super::common::token_count_has_no_usage(&payload) {
+                        if super::super::common::token_count_has_no_usage(payload) {
                             continue;
                         }
                         let Some(total) = payload
@@ -558,6 +647,17 @@ pub fn scan(
                             observed_ms,
                             context.compacted_since_snapshot,
                         );
+                        // Keep the last physical observation as a duplicate-only audit row.
+                        context.final_snapshot = Some(SnapshotState {
+                            usage_input: total.input_tokens,
+                            usage_cached: total.cached_input_tokens,
+                            usage_write: total.cache_write_input_tokens,
+                            usage_output: total.output_tokens,
+                            usage_reasoning: total.reasoning_output_tokens,
+                            usage_total: total.total_tokens,
+                            line: raw.number,
+                            ts_ms: observed_ms,
+                        });
                         match cum_outcome {
                             crate::aggregates::CumulativeOutcome::Regression {
                                 previous,
@@ -569,14 +669,14 @@ pub fn scan(
                                     raw.number,
                                     &format!("cumulative snapshot decreased {previous} -> {observed} without compaction evidence"),
                                 ));
+                                continue;
                             }
                             crate::aggregates::CumulativeOutcome::OutOfOrder => {
-                                diagnostics.push(diag(
-                                    "snapshot_out_of_order",
-                                    Some("info.total_token_usage"),
-                                    raw.number,
-                                    "cumulative snapshot out of order; baseline kept",
-                                ));
+                                let (_, last, count) =
+                                    out_of_order.get_or_insert((raw.number, raw.number, 0));
+                                *last = raw.number;
+                                *count += 1;
+                                continue;
                             }
                             crate::aggregates::CumulativeOutcome::Reset { .. }
                             | crate::aggregates::CumulativeOutcome::FirstObservation { .. }
@@ -585,16 +685,20 @@ pub fn scan(
                         context.series_last_value = Some(state.last_value);
                         context.series_last_observed_ms = Some(state.last_observed_ms);
                         context.compacted_since_snapshot = false;
-                        context.final_snapshot = Some(SnapshotState {
-                            usage_input: total.input_tokens,
-                            usage_cached: total.cached_input_tokens,
-                            usage_write: total.cache_write_input_tokens,
-                            usage_output: total.output_tokens,
-                            usage_reasoning: total.reasoning_output_tokens,
-                            usage_total: total.total_tokens,
+                        let point = ComparisonPoint {
                             line: raw.number,
-                            ts_ms: observed_ms,
-                        });
+                            snapshot: total.total_tokens,
+                            detail: context.sum_per_call.total,
+                            carried: context.sum_carried.total,
+                            calls: context.sum_per_call.calls,
+                        };
+                        if context.comparison.is_none()
+                            && (context.has_history_base
+                                || (point.calls == 0 && point.snapshot > 0))
+                        {
+                            context.prefix_anchor = Some(point);
+                        }
+                        context.comparison = Some(point);
                     }
                     "task_started" => context.turns_started += 1,
                     "task_complete" => context.turns_completed += 1,
@@ -603,18 +707,27 @@ pub fn scan(
                 }
             }
             "response_item" | "world_state" => {}
+            "inter_agent_communication_metadata"
+                if context.cli_version.as_deref() == Some("0.171.0-alpha.13.2")
+                    && payload.as_object().is_some_and(|o| o.len() == 1)
+                    && payload["trigger_turn"].is_boolean() => {}
             other => {
+                let other = super::super::common::diagnostic_record_type(other);
                 if !context.unknown_types.iter().any(|t| t == other) {
                     context.unknown_types.push(other.to_string());
                     diagnostics.push(diag(
                         "unknown_record_type",
                         Some("type"),
                         raw.number,
-                        "record type not mapped by this parser version; ignored",
+                        &format!("unrecognized record type or payload shape: {other}"),
                     ));
                 }
             }
         }
+    }
+    if let Some((first, last, count)) = out_of_order {
+        diagnostics.push(diag("snapshot_out_of_order", Some("info.total_token_usage"), first,
+            &format!("{count} out-of-order cumulative snapshot(s) in lines {first}..{last}; comparison baseline kept")));
     }
     let status = match &outcome.stop {
         StopReason::Eof => ScanStatus::Complete,
@@ -631,40 +744,9 @@ pub fn scan(
     };
     // Reconcile only at the current EOF because the file may still be growing.
     if status == ScanStatus::Complete {
-        let detail = context.sum_per_call.total;
-        let snapshot = context.final_snapshot.map(|s| i128::from(s.usage_total));
-        let carried = context.sum_carried.total;
-        let (difference, verdict) = match snapshot {
-            Some(snap) => {
-                let diff = detail - (snap + carried);
-                let verdict = if diff == 0 { "matched" } else { "mismatch" };
-                (Some(diff), verdict)
-            }
-            None => (None, "no_snapshot"),
-        };
-        if verdict == "mismatch" {
-            diagnostics.push(DiagnosticInput {
-                event_id: None,
-                code: "reconcile_mismatch".to_string(),
-                field: Some("total_tokens".to_string()),
-                position: None,
-                message: format!(
-                    "per-call sum {} != final snapshot {} + compaction carried {} (diff {})",
-                    detail,
-                    snapshot.unwrap_or(0),
-                    carried,
-                    difference.unwrap_or(0)
-                ),
-            });
-        }
-        reconciliations.push(Reconciliation {
-            series: "session_cumulative_snapshot".to_string(),
-            detail_sum: detail.min(i128::from(i64::MAX)) as i64,
-            snapshot_final: snapshot.map(|v| v.min(i128::from(i64::MAX)) as i64),
-            carried_sum: carried.min(i128::from(i64::MAX)) as i64,
-            difference: difference.map(|v| v.min(i128::from(i64::MAX)) as i64),
-            verdict: verdict.to_string(),
-        });
+        let (comparison, notice) = context.reconcile();
+        reconciliations.push(comparison);
+        diagnostics.extend(notice);
         // Store final native interval snapshots for comparison, excluded from totals.
         if let Some(snap) = context.final_snapshot {
             let mapped = map_codex_record(&CodexRecordUsage {

@@ -560,13 +560,14 @@ pub fn scan(
             // Ignore known structural records without usage in this series.
             "response_item" | "world_state" | "inter_agent_communication_metadata" => {}
             other => {
+                let other = super::super::common::diagnostic_record_type(other);
                 if !context.unknown_types.iter().any(|t| t == other) {
                     context.unknown_types.push(other.to_string());
                     diagnostics.push(diag(
                         "unknown_record_type",
                         Some("type"),
                         raw.number,
-                        "record type not mapped by this parser version; ignored",
+                        &format!("unrecognized record type: {other}"),
                     ));
                 }
             }

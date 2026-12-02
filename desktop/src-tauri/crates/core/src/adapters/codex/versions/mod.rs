@@ -31,6 +31,8 @@ pub const LATEST_IMPL_ID: &str = "rollout_v1";
 /// explained. Representative 0.139.0/0.142.5/0.146.0-alpha.3 samples verify
 /// reading/parsing/storage/queries; see rollout_legacy.rs and the M2-D validation record.
 pub const VERIFIED_VERSION_IMPLS: &[(&str, &str)] = &[
+    ("0.171.0-alpha.13.2", "rollout_v1"),
+    ("0.166.0-alpha.5.1", "rollout_v1"),
     // Four native releases checked independently in releases-032; registry updates replay old cursors.
     ("0.159.0-alpha.12.1", "rollout_v1"),
     ("0.160.0", "rollout_v1"),

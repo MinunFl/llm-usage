@@ -45,12 +45,34 @@ expected structure needs no compatibility warning. Unregistered
 versions alone cannot become unsupported_format; successful compatibility reading does not
 verify each version.
 
-The exact Codex registry contains 26 legacy and 11 modern versions. Version 0.3.2 adds
+The exact Codex registry contains 26 legacy and 12 modern versions. Version 0.3.2 adds
 four independently checked modern versions and 27 Kilo session versions, each backed by
 native redacted samples and calculated expectations; see [version checks and recovery](../../validation/desktop-usage/release-032.md).
 The table's original 21 legacy Codex mappings remain historical evidence;
 see [0.3.0 samples](../../validation/desktop-usage/release-030.md).
 Other versions retain compatibility checks without inheriting these results.
+
+Codex CLI `0.171.0-alpha.13.2` writes individual calls in `token_usage_record`. Its
+`inter_agent_communication_metadata` payload with a single boolean `trigger_turn` field
+controls delivery. Other shapes retain diagnostics. On Windows, two redacted native
+samples produced 609 calls / 153,929,273 tokens and 1,188 calls / 324,191,442 tokens.
+An independent sum of unique response IDs matched both imports and rereading added zero calls.
+
+Two Windows `0.166.0-alpha.5.1` rollouts independently confirm 52 calls and 5,499,160 tokens,
+and 13 calls and 639,960 tokens. Both sums match the last cumulative usage in the respective file.
+Their usage occurred on November 2, 2026 (UTC+08:00). Later `thread_settings_applied` events
+contain settings only. Scanning the dated directories again adds no calls or tokens;
+new per-call records use their envelope timestamps when appended to those same directories.
+
+Parser 9 compares detailed usage and compaction carries through the line of the last accepted
+snapshot. Later calls enter statistics immediately. Rejected observations preserve the reset
+evidence and baseline, with a count and line range for out-of-order snapshots in each read window.
+The duplicate-only audit aggregate retains the last native observation. A positive snapshot
+before the first detailed call establishes an opening balance of unknown origin. A paginated file
+with a nonempty `history_base` identifies an inherited prefix. In both cases compare changes
+after the first accepted snapshot and keep uncovered usage out of totals. A paginated file
+without either condition keeps the full-file comparison. See the
+[upstream history position](https://github.com/openai/codex/blob/986dc881be1b9c87e23ef45ffdc1fb2c33b2c285/codex-rs/thread-store/src/types.rs).
 
 Codex streams complete oversized `response_item`/`world_state` records through a
 separate 64 MiB limit, validates a JSON object and UTF-8, and retains only its record type.
