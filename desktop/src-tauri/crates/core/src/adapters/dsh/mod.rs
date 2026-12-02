@@ -145,16 +145,20 @@ impl SourceAdapter for DshAdapter {
         limits: &ScanLimits,
         now_ms: i64,
     ) -> Result<ScanOutcome, crate::error::CoreError> {
-        // Detect arbitrary manual filenames by schema structure, without inferring product ancestry.
-        match detect::detect(&target.path)? {
-            DetectOutcome::Supported { format, .. } if format == versions::session_v4::FORMAT => {
-                versions::session_v4::scan(target, stored, limits, now_ms)
-            }
-            _ if !versions::session_v4::is_native_path(&target.path) => {
-                versions::session_log_doc1::scan(target, stored, limits, now_ms)
-            }
-            _ => versions::session_v4::scan(target, stored, limits, now_ms),
+        if versions::session_v4::is_native_path(&target.path)
+            || matches!(detect::detect(&target.path)?, DetectOutcome::Supported { format, .. } if format == versions::session_v4::FORMAT)
+        {
+            versions::session_v4::scan(target, stored, limits, now_ms)
+        } else {
+            versions::session_log_doc1::scan(target, stored, limits, now_ms)
         }
+    }
+    fn should_scan_unchanged(&self, stored: &StoredScanState) -> bool {
+        stored.parse_context.as_ref().is_some_and(|context| {
+            context["tracked"].is_object()
+                && context["metadata_rules_version"].as_u64()
+                    != Some(versions::session_v4::METADATA_RULES_VERSION)
+        })
     }
     fn capability(&self) -> CapabilityTable {
         let mut fields = serde_json::Map::new();
@@ -185,7 +189,7 @@ impl SourceAdapter for DshAdapter {
             incremental:serde_json::json!({"cursor":"only complete valid bounded snapshot; full fold on changed bytes","caps":"64 MiB file/decoded/window; 4 MiB line; 50,000 lines; cooperative/time limits","half_write":"no events/checkpoint commit","revision":"persisted complete digest + monotonic revision floor","regression":"missing prior attempt or changed native session identity retains old checkpoint and emits diagnostic"}),
             dedup:serde_json::json!({"primary":"native session/turn/step/retry boundary in canonical source instance","copies":"message/stream/context-pressure not added","transaction":"events/revisions/context/checkpoint/summary same transaction"}),
             integrity:serde_json::json!({"success_only":false,"bad_usage":"observed attempt unknown with diagnostic; valid neighbors remain available","hidden_calls":"title/auxiliary result usage may be absent; never fill from API differences","prompt_content":"only event/identity/time/model/usage whitelist retained"}),
-            maintenance:serde_json::json!({"parser_version":DSH_PARSER_VERSION,"evidence_level":"real-container @deepseek-ai/dsh 0.2.0-rc.2, native v4; installed locked modules and pi-ai 0.87.1","legacy_evidence":"doc1 README 46a7f68 JSONL 行形状仍为合成假设，独立保留，不认证 rc.2","upgrade_policy":"reassess unchanged old checkpoints; only native format, not all client versions, validated"}),
+            maintenance:serde_json::json!({"parser_version":DSH_PARSER_VERSION,"evidence_level":"real-container @deepseek-ai/dsh 0.2.0-rc.2, native v4; installed locked modules and pi-ai 0.87.1","metadata_evidence":"0.2.2-rc.5 team mode and 0.2.3-alpha.3 workspace root and action card decision writers","legacy_evidence":"doc1 README 46a7f68 JSONL 行形状仍为合成假设，独立保留，不认证 rc.2","upgrade_policy":"reassess unchanged old checkpoints; only native format, not all client versions, validated"}),
             scheduling:serde_json::json!({"entry":"unified bounded local scan","pause_cancel":"cooperative reads and row folds; stopped snapshot never advances cursor"}),
             limitations:vec![
                 "仅 rc.2 v4 两轮 OpenAI-compatible 本地模型真实验收；其他协议、CLI/UI 面和版本未认证".into(),

@@ -204,7 +204,7 @@ fn native_021_three_models_preserve_settlement_usage_and_rescan() {
     }
 }
 
-fn current_metadata() -> [(&'static str, Value); 3] {
+fn current_metadata() -> [(&'static str, Value); 6] {
     [
         (
             "job/registered",
@@ -218,11 +218,20 @@ fn current_metadata() -> [(&'static str, Value); 3] {
             "working-directory/change",
             json!({"cwd":"/synthetic/workspace"}),
         ),
+        ("team/mode", json!({"enabled":false})),
+        (
+            "workspace-root/change",
+            json!({"cwd":"/synthetic/worktree"}),
+        ),
+        (
+            "action-cards/decision",
+            json!({"cardId":"card","action":"open","phase":"dismissed","data":{"selection":[1]}}),
+        ),
     ]
 }
 
 #[test]
-fn current_job_and_working_directory_records_do_not_count_as_model_usage() {
+fn current_metadata_does_not_count_as_model_usage() {
     let dir = TempDir::new("dsh-job-records");
     let mut records = rows();
     for (kind, data) in current_metadata() {
@@ -264,7 +273,9 @@ fn malformed_or_usage_bearing_current_metadata_fails_closed() {
                 "cause",
                 "producerReported",
             ],
-            "working-directory/change" => &["cwd"],
+            "working-directory/change" | "workspace-root/change" => &["cwd"],
+            "team/mode" => &["enabled"],
+            "action-cards/decision" => &["cardId", "action", "phase"],
             _ => unreachable!(),
         };
         let mut cases = vec![];
@@ -306,10 +317,18 @@ fn malformed_or_usage_bearing_current_metadata_fails_closed() {
                     cases.push(invalid);
                 }
             }
-            "working-directory/change" => {
+            "working-directory/change" | "workspace-root/change" => {
                 let mut invalid = valid.clone();
                 invalid["cwd"] = json!("relative/workspace");
                 cases.push(invalid);
+            }
+            "team/mode" => cases.push(json!({"enabled":"true"})),
+            "action-cards/decision" => {
+                for key in ["cardId", "action", "phase", "data"] {
+                    let mut invalid = valid.clone();
+                    invalid[key] = json!("");
+                    cases.push(invalid);
+                }
             }
             _ => unreachable!(),
         }
@@ -580,6 +599,10 @@ fn whole_snapshot_required_shapes_limits_partial_zstd_and_unknown_types_keep_che
         .unwrap();
     file.write_all(&[0]).unwrap();
     drop(file);
+    assert!(matches!(
+        DshAdapter::new().detect(&p).unwrap(),
+        DetectOutcome::Supported { .. }
+    ));
     let cap = direct(&p, &StoredScanState::default(), &ScanLimits::default());
     assert!(cap.events.is_empty());
     assert!(cap.cursor.is_none());
@@ -603,6 +626,110 @@ fn whole_snapshot_required_shapes_limits_partial_zstd_and_unknown_types_keep_che
         2
     );
 }
+#[test]
+fn complete_header_identifies_torn_multiframe_log_and_retry_imports_once() {
+    use std::io::Write;
+    let dir = TempDir::new("dsh-frame-retry");
+    let (header, events) = NATIVE.split_at(NATIVE.find('\n').unwrap() + 1);
+    let (ctx, path) = carrier(&dir, header.as_bytes(), true);
+    let adapter = DshAdapter::new();
+    assert!(matches!(
+        adapter.detect(&path).unwrap(),
+        DetectOutcome::Pending
+    ));
+
+    let body = zstd::stream::encode_all(events.as_bytes(), 3).unwrap();
+    let (partial, tail) = body.split_at(body.len() - 4);
+    let mut file = std::fs::OpenOptions::new()
+        .append(true)
+        .open(&path)
+        .unwrap();
+    file.write_all(partial).unwrap();
+    assert!(matches!(
+        adapter.detect(&path).unwrap(),
+        DetectOutcome::Supported { .. }
+    ));
+    let (_db, storage) = temp_storage("dsh-frame-retry");
+    run(&storage, &ctx, "torn");
+    assert_eq!(
+        count(
+            &storage,
+            "SELECT COUNT(*) FROM source_files WHERE status='degraded'"
+        ),
+        1
+    );
+    assert_eq!(
+        count(
+            &storage,
+            "SELECT COUNT(*) FROM diagnostics WHERE code='dsh_snapshot_unreadable'"
+        ),
+        1
+    );
+    assert_eq!(
+        count(&storage, "SELECT COUNT(*) FROM ingestion_checkpoints"),
+        0
+    );
+    assert_eq!(count(&storage, "SELECT COUNT(*) FROM usage_events"), 0);
+    file.write_all(tail).unwrap();
+    drop(file);
+    run(&storage, &ctx, "completed");
+    native_sums(&storage);
+    assert_eq!(
+        count(
+            &storage,
+            "SELECT COUNT(*) FROM source_files WHERE status='active'"
+        ),
+        1
+    );
+    assert_eq!(
+        count(
+            &storage,
+            "SELECT COUNT(*) FROM diagnostics WHERE code='dsh_snapshot_unreadable'"
+        ),
+        1
+    );
+    let rev = storage.data_revision().unwrap();
+    run(&storage, &ctx, "completed-repeat");
+    assert_eq!(storage.data_revision().unwrap(), rev);
+}
+
+#[test]
+fn parallel_registry_rechecks_consumed_v4_metadata_once() {
+    use std::sync::{Arc, Mutex};
+    let dir = TempDir::new("dsh-v4-policy");
+    let mut records = rows();
+    records.push(json!({"type":"team/mode","seq":records.len()-1,"time":NOW,"data":{"enabled":true},"ignorable":true}));
+    let (ctx, _) = carrier(&dir, encode(&records).as_bytes(), false);
+    let (_db, s) = temp_storage("dsh-v4-policy");
+    run(&s, &ctx, "old");
+    s.conn().execute("UPDATE ingestion_checkpoints SET parse_context=json_remove(parse_context,'$.metadata_rules_version')", []).unwrap();
+    let revision = s.data_revision().unwrap();
+    let storage = Mutex::new(s);
+    let adapters = llm_usage_core::adapters::built_in_adapters();
+    for expected in ["complete", "unchanged"] {
+        let requests: Vec<_> = adapters
+            .iter()
+            .map(|a| ParallelScanRequest {
+                adapter: a.as_ref(),
+                context: ctx.clone(),
+                config: config(&format!("{expected}-{}", a.adapter_id())),
+                filter: InstanceFilter::default(),
+            })
+            .collect();
+        let reports: Vec<_> =
+            run_adapter_scans_parallel(&storage, &requests, None, Arc::new(|| true), None)
+                .into_iter()
+                .flat_map(Result::unwrap)
+                .collect();
+        assert_eq!(reports.len(), 1);
+        assert!(reports[0].error.is_none());
+        assert_eq!(reports[0].files[0].status, expected);
+        let s = storage.lock().unwrap();
+        native_sums(&s);
+        assert_eq!(s.data_revision().unwrap(), revision);
+    }
+}
+
 #[test]
 fn zstd_window_and_decoded_expansion_caps_are_enforced_before_json_allocation() {
     use std::io::Write;

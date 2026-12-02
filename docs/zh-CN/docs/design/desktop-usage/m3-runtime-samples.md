@@ -83,3 +83,19 @@ GLM/Kimi 三个原生主循环样本保留 settlement 用量，不重复计入 s
 安装包的事件表新增 job/registered、job/settled 和 working-directory/change；
 对应源码将其定义为执行或工作目录元数据，不提供模型用量。这些扩展有合成回归检查，
 与原生主循环验收分别记录，见 [Windows 验证](../../validation/desktop-usage/agent-native-20261029.md)。
+
+### DSH 0.2.2-rc.5 和 0.2.3-alpha.3
+
+两个版本都写入格式 4。0.2.2-rc.5 的 `team/mode` 记录布尔值 `enabled`。alpha 版还会写入
+`workspace-root/change`，其中 `cwd` 为绝对路径，以及 `action-cards/decision`，其中
+`cardId`、`action`、`phase` 为非空字符串，可选的 `data` 为 JSON 对象。这些元数据通过字段检查后跳过。
+字段异常或遇到未知的必需事件时保留原检查点。[RC 团队模式](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/packages/team/agent-team/src/types.ts)、
+[alpha 工作目录](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.3-alpha.3/packages/session/working-directory/src/index.ts)、
+[alpha 操作卡决定](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.3-alpha.3/packages/interaction/action-cards/src/projection.ts)。
+
+zstd 写入器可以把文件头和一批事件分别写入不同的帧。采集器有界读取文件头来识别 v4，只有文件头时等待后续写入。
+识别格式后，事件帧读失败或快照超限会产生扫描诊断，重试并读完整个文件后才推进游标。
+Windows 验证使用 RC 发行包的编码器、合成输入和截断的事件帧。在 0.5.7 创建的隔离数据库中，
+修复后的可执行文件保留了旧诊断，补录 1 次调用，含 11,190 个未缓存输入 token 和 69 个输出 token。
+重复扫描后仍为 1 次。截断文件补齐尾部后得到相同结果。另一份超过保留期的样本产生了
+`expired_by_retention` 诊断。alpha 元数据使用从源码推导的样例验证。

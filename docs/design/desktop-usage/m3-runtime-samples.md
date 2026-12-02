@@ -108,3 +108,23 @@ usage without counting stream copies. The installed event catalog adds job/regis
 job/settled and working-directory/change; their source definitions describe execution
 and directory metadata, not model usage. Those extensions have synthetic checks, separate
 from native main-loop acceptance. See [Windows validation](../../validation/desktop-usage/agent-native-20261029.md).
+
+### DSH 0.2.2-rc.5 and 0.2.3-alpha.3
+
+Both releases write format 4. In 0.2.2-rc.5, `team/mode` records a boolean `enabled`.
+The alpha also writes `workspace-root/change` with an absolute `cwd` and
+`action-cards/decision` with nonempty `cardId`, `action` and `phase` strings and optional
+JSON object `data`. Validate these metadata records before skipping them. A malformed
+record or an unknown required type keeps the previous checkpoint. [RC team mode](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/packages/team/agent-team/src/types.ts),
+[alpha workspace directory](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.3-alpha.3/packages/session/working-directory/src/index.ts),
+[alpha card decision](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.3-alpha.3/packages/interaction/action-cards/src/projection.ts).
+
+The zstd writer can put the header and event batch in separate frames. Identify v4 from
+the bounded header. A header alone is pending. Once the format is known, an unreadable
+event frame or oversized snapshot receives a scan diagnostic. Retry the complete file
+before advancing its cursor. Windows checks used the RC's published encoder with synthetic
+input and a truncated event frame. On isolated 0.5.7 databases, the fixed executable
+retained earlier diagnostics and imported one call with 11,190 uncached input and 69 output
+tokens. Repeated scans kept one call. The truncated file reached the same result after its
+final bytes were restored. A separate sample outside the retention window produced
+`expired_by_retention`. The alpha metadata checks used source-derived cases.

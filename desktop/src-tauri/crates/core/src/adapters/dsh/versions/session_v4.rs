@@ -7,16 +7,23 @@ use crate::{
     ingest::DiagnosticInput,
 };
 use serde_json::Value;
-use std::{collections::BTreeMap, io::Read, path::Path, time::Instant};
+use std::{
+    collections::BTreeMap,
+    io::{BufRead, BufReader, Read},
+    path::Path,
+    time::Instant,
+};
 
 pub const FORMAT: &str = "dsh-session-v4-jsonl";
 pub const PARSER_VERSION: &str = "dsh-session-v4-1";
+pub(crate) const METADATA_RULES_VERSION: u64 = 1;
 pub const MAX_FILE_BYTES: u64 = 64 * 1024 * 1024;
 const MAX_LINE_BYTES: usize = 4 * 1024 * 1024;
 const MAX_LINES: usize = 50_000;
 const MAX_SAFE_INTEGER: i64 = 9_007_199_254_740_991;
 // Exact vocabulary from the installed @deepseek-ai/dsh-session generated catalog.
 const TYPES: &[&str] = &[
+    "action-cards/decision",
     "agent-preset/selected",
     "agent/inbox/spliced",
     "approval/asked",
@@ -63,6 +70,7 @@ const TYPES: &[&str] = &[
     "team/member",
     "team/message/delivered",
     "team/message/queued",
+    "team/mode",
     "team/task",
     "todo/write",
     "tool-workflow/agent-end",
@@ -78,6 +86,7 @@ const TYPES: &[&str] = &[
     "user/message",
     "web/deepseek-search-llm-request",
     "working-directory/change",
+    "workspace-root/change",
     "workspace/changes",
 ];
 
@@ -157,26 +166,29 @@ fn diag(code: &str, line: usize) -> DiagnosticInput {
         message: "DSH v4 validated framing/usage contract; no content retained".into(),
     }
 }
+fn snapshot_reader(path: &Path, file: impl Read + 'static) -> Result<Box<dyn Read>, &'static str> {
+    let file = file.take(MAX_FILE_BYTES + 1);
+    if path.extension().is_some_and(|x| x == "zstd") {
+        let mut decoder = zstd::stream::read::Decoder::new(file).map_err(|_| "dsh_zstd_invalid")?;
+        decoder
+            .window_log_max(26)
+            .map_err(|_| "dsh_zstd_window_invalid")?;
+        Ok(Box::new(decoder))
+    } else {
+        Ok(Box::new(file))
+    }
+}
 fn read_bytes(
     path: &Path,
     started: Instant,
     limits: &ScanLimits,
 ) -> Result<Result<Vec<u8>, &'static str>, CoreError> {
-    let file = crate::adapters::run_policy::checked_file(path)?;
     if std::fs::metadata(path)?.len() > MAX_FILE_BYTES {
         return Ok(Err("file_exceeds_size_cap"));
     }
-    let mut reader: Box<dyn Read> = if path.extension().is_some_and(|x| x == "zstd") {
-        let mut decoder = match zstd::stream::read::Decoder::new(file.take(MAX_FILE_BYTES + 1)) {
-            Ok(d) => d,
-            Err(_) => return Ok(Err("dsh_zstd_invalid")),
-        };
-        if decoder.window_log_max(26).is_err() {
-            return Ok(Err("dsh_zstd_window_invalid"));
-        }
-        Box::new(decoder)
-    } else {
-        Box::new(file.take(MAX_FILE_BYTES + 1))
+    let mut reader = match snapshot_reader(path, crate::adapters::run_policy::checked_file(path)?) {
+        Ok(reader) => reader,
+        Err(code) => return Ok(Err(code)),
     };
     let mut bytes = Vec::new();
     let mut chunk = [0u8; 65536];
@@ -210,23 +222,37 @@ pub fn detect(path: &Path) -> Result<DetectOutcome, CoreError> {
     if let Some(found) = generation(path).filter(|v| *v != 4) {
         return Ok(DetectOutcome::UnsupportedVersion{format:FORMAT.into(),found:Some(found.to_string()),reason:"only the actual rc.2 v4 generation is validated; older migrations and newer formats require evidence".into()});
     }
-    let bytes = match read_bytes(path, Instant::now(), &ScanLimits::default())? {
-        Ok(bytes) => bytes,
+    let mut reader = match snapshot_reader(path, crate::adapters::run_policy::checked_file(path)?) {
+        Ok(reader) => BufReader::new(reader),
         Err(code) => {
             return Ok(DetectOutcome::UnknownFormat {
                 reason: code.into(),
             })
         }
     };
-    let Some(end) = bytes.iter().position(|b| *b == b'\n') else {
-        return Ok(DetectOutcome::Pending);
-    };
-    if end > MAX_LINE_BYTES {
+    let mut line = Vec::new();
+    if reader
+        .by_ref()
+        .take(MAX_LINE_BYTES as u64 + 1)
+        .read_until(b'\n', &mut line)
+        .is_err()
+    {
+        crate::adapters::run_policy::check()?;
+        return Ok(DetectOutcome::UnknownFormat {
+            reason: "dsh_snapshot_unreadable".into(),
+        });
+    }
+    if line.last() == Some(&b'\n') {
+        line.pop();
+    } else if line.len() > MAX_LINE_BYTES {
         return Ok(DetectOutcome::UnknownFormat {
             reason: "DSH header exceeds line cap".into(),
         });
+    } else {
+        return Ok(DetectOutcome::Pending);
     }
-    let Ok(doc) = crate::adapters::run_policy::json_from_slice::<Value>(&bytes[..end]) else {
+    let Ok(doc) = crate::adapters::run_policy::json_from_slice::<Value>(&line) else {
+        crate::adapters::run_policy::check()?;
         return Ok(DetectOutcome::UnknownFormat {
             reason: "DSH header is not JSON".into(),
         });
@@ -243,9 +269,11 @@ pub fn detect(path: &Path) -> Result<DetectOutcome, CoreError> {
             reason: "DSH v4 header failed its exact contract".into(),
         });
     }
-    if bytes.len() == end + 1 {
+    // A clean EOF after the header is pending. The scanner diagnoses unreadable event frames.
+    if matches!(reader.fill_buf(), Ok([])) {
         return Ok(DetectOutcome::Pending);
     }
+    crate::adapters::run_policy::check()?;
     Ok(DetectOutcome::Supported {
         format: FORMAT.into(),
         format_version: Some("4".into()),
@@ -254,6 +282,8 @@ pub fn detect(path: &Path) -> Result<DetectOutcome, CoreError> {
 }
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 struct Context {
+    #[serde(default)]
+    metadata_rules_version: u64,
     #[serde(default)]
     revision_floor: i64,
     #[serde(default)]
@@ -316,7 +346,12 @@ fn current_metadata_shape(kind: &str, data: &Value) -> bool {
                 "producerReported",
             ],
         ),
-        "working-directory/change" => (&["cwd"], &["cwd"]),
+        "working-directory/change" | "workspace-root/change" => (&["cwd"], &["cwd"]),
+        "team/mode" => (&["enabled"], &["enabled"]),
+        "action-cards/decision" => (
+            &["cardId", "action", "phase", "data"],
+            &["cardId", "action", "phase"],
+        ),
         _ => return true,
     };
     let Some(obj) = data.as_object() else {
@@ -327,8 +362,18 @@ fn current_metadata_shape(kind: &str, data: &Value) -> bool {
     {
         return false;
     }
-    if kind == "working-directory/change" {
-        return data["cwd"].as_str().is_some_and(absolute_text);
+    match kind {
+        "working-directory/change" | "workspace-root/change" => {
+            return data["cwd"].as_str().is_some_and(absolute_text)
+        }
+        "team/mode" => return data["enabled"].is_boolean(),
+        "action-cards/decision" => {
+            return required
+                .iter()
+                .all(|key| data[*key].as_str().is_some_and(|s| !s.is_empty()))
+                && obj.get("data").is_none_or(Value::is_object)
+        }
+        _ => {}
     }
     let valid_job = ["jobId", "owner", "kind", "label"]
         .iter()
@@ -859,6 +904,7 @@ pub fn scan(
         return Ok(failed(out, "dsh_source_changed_during_read", 1));
     }
     context.tracked = tracked;
+    context.metadata_rules_version = METADATA_RULES_VERSION;
     context.session = Some(session.into());
     context.created_at = Some(created_at);
     out.records_seen = out.events.len() as u64;

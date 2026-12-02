@@ -10585,7 +10585,7 @@
       ]
     },
     "desktop/src-tauri/crates/core/src/adapters/dsh/mod.rs": {
-      "codeHash": "7d04028b58320ba71ad73ea8271a6fbdca66490998b71cf90e7198ddcdf4d365",
+      "codeHash": "3e1cd6cd97d73d4bda395cfbac10f052e482166c5a9c5cec3a014a1202c508f3",
       "comments": [
         {
           "id": "90d1d6475e2088e5",
@@ -10614,13 +10614,6 @@
           "kind": "line",
           "en": "// An unsupported future generation must not fall back to historical v4 counts.",
           "zh": "// 不支持的未来生成版本不能回退到旧 v4 统计。"
-        },
-        {
-          "id": "5546766351b27c41",
-          "line": 148,
-          "kind": "line",
-          "en": "// Detect arbitrary manual filenames by schema structure, without inferring product ancestry.",
-          "zh": "// 手工文件名可任意；依据 schema 结构探测，不按产品来源关系推断。"
         }
       ]
     },
@@ -11279,7 +11272,7 @@
       ]
     },
     "desktop/src-tauri/crates/core/src/adapters/dsh/versions/session_v4.rs": {
-      "codeHash": "9360c468bd1eba7e075033d293849e85ee917fa38a8c821e9f3d4548de577240",
+      "codeHash": "cd8c74269ac6c098dbc5cb389e3b0e00106edd14e547916aa7b8feb656f25124",
       "comments": [
         {
           "id": "661d0fae52a58206",
@@ -11297,28 +11290,35 @@
         },
         {
           "id": "73f987d7bd4c0953",
-          "line": 18,
+          "line": 24,
           "kind": "line",
           "en": "// Exact vocabulary from the installed @deepseek-ai/dsh-session generated catalog.",
           "zh": "// 枚举值来自已安装 @deepseek-ai/dsh-session 生成的完整列表。"
         },
         {
+          "id": "bab75730346dae25",
+          "line": 272,
+          "kind": "line",
+          "en": "// A clean EOF after the header is pending. The scanner diagnoses unreadable event frames.",
+          "zh": "// 读完文件头就到达文件末尾时，等待后续写入。事件帧读取失败由扫描器记录诊断。"
+        },
+        {
           "id": "0368059f8f4bec27",
-          "line": 637,
+          "line": 682,
           "kind": "line",
           "en": "// Inherited rows establish lifecycle coordinates, but never local usage.",
           "zh": "// 继承行用于确定生命周期位置，不计为本机用量。"
         },
         {
           "id": "0b8b1298b8b5dfa9",
-          "line": 714,
+          "line": 759,
           "kind": "line",
           "en": "// A settlement without reported usage does not overwrite a prior sample.",
           "zh": "// 未报告用量的 settlement 不覆盖此前样本。"
         },
         {
           "id": "f6d2d828e818537d",
-          "line": 715,
+          "line": 760,
           "kind": "line",
           "en": "// It still establishes an observed attempt when no sample exists.",
           "zh": "// 没有此前样本时，它仍记录一次已观测尝试。"
@@ -42274,7 +42274,7 @@
       ]
     },
     "desktop/src-tauri/crates/core/tests/dsh_v4_contract.rs": {
-      "codeHash": "1aa78e8051528e48cf91f6bf0385409dfdd34cb00e42bf143cc1610676860bbf",
+      "codeHash": "06cf8b611707abd1ed93075eddacb4fd942b79b25185241cf2c619602aae240a",
       "comments": [
         {
           "id": "3a6fe6406c1b270c",
