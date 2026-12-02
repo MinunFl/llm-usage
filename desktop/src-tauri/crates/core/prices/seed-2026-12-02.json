@@ -1,0 +1,38 @@
+{
+  "format": "llm-usage-price-snapshot/1",
+  "snapshot": {
+    "id": "seed-2026-12-02",
+    "source_type": "seed",
+    "source_urls": [
+      "https://developers.openai.com/api/docs/changelog#november-2026",
+      "https://developers.openai.com/api/docs/pricing#specialized-models"
+    ],
+    "fetched_at": "2026-12-02",
+    "verified_at": "2026-12-02",
+    "verified_by": "Official API changelog and Standard pricing table",
+    "license": null,
+    "note": "Standard API reference for the exact chat-latest ID from its November 24 snapshot update."
+  },
+  "rows": [
+    {
+      "price_id": "openai-chat-latest-20261202-standard",
+      "provider_id": "openai",
+      "model": "chat-latest",
+      "region": "global",
+      "channel": "api",
+      "service_tier": "standard",
+      "context_threshold_tokens": null,
+      "effective_from": "2026-11-24",
+      "effective_to": null,
+      "currency": "USD",
+      "input": 50000,
+      "cache_read": 5000,
+      "output": 300000,
+      "cache_write_5m": null,
+      "cache_write_1h": null,
+      "cache_storage_hour": null,
+      "official_vendor": true,
+      "note": "The routing ID can change models. The reference does not identify the serving snapshot or ChatGPT subscription charges."
+    }
+  ]
+}

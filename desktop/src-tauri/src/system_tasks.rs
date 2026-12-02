@@ -248,8 +248,7 @@ pub mod native {
                 let mut args = BSTR::new();
                 action.Path(&mut executable_path)?;
                 action.Arguments(&mut args)?;
-                executable_path
-                    .to_string()
+                String::from_utf16_lossy(&executable_path)
                     .eq_ignore_ascii_case(&executable.to_string_lossy())
                     && args == arguments(&path).as_str()
                     && logon == TASK_LOGON_INTERACTIVE_TOKEN
@@ -340,7 +339,7 @@ pub mod native {
             let mut candidates = Vec::new();
             for index in 1..=collection.Count()? {
                 let task = collection.get_Item(&VARIANT::from(index))?;
-                let name = task.Name()?.to_string();
+                let name = String::from_utf16_lossy(&task.Name()?);
                 if !name.starts_with("LLMUsageDataRefresh-") {
                     continue;
                 }
@@ -374,13 +373,16 @@ pub mod native {
                 }
                 if let Some(database) = crate::installation::task_database(
                     &name,
-                    &description.to_string(),
-                    &path.to_string(),
-                    &args.to_string(),
+                    &String::from_utf16_lossy(&description),
+                    &String::from_utf16_lossy(&path),
+                    &String::from_utf16_lossy(&args),
                     &executable.to_string_lossy(),
                 ) {
-                    if crate::installation::principal_matches_sid(&sid.to_string(), &user_sid)? {
-                        candidates.push((name, database, task.Xml()?.to_string()));
+                    if crate::installation::principal_matches_sid(
+                        &String::from_utf16_lossy(&sid),
+                        &user_sid,
+                    )? {
+                        candidates.push((name, database, String::from_utf16_lossy(&task.Xml()?)));
                     }
                 }
             }

@@ -17,7 +17,7 @@ snapshots and test values, rather than a promise of current rates.
 
 ## Bundled model references
 
-The bundled November reference catalogue separates known model identities from prices.
+The bundled reference catalogue separates known model identities from prices.
 It includes `qwen4-max-preview` and the official `qwen4.0-max-preview` alias, with no
 pay-as-you-go price: the [Token Plan reference](https://docs.qwencloud.com/token-plan/personal/token-plan-personal-overview)
 and [product updates](https://docs.qwencloud.com/token-plan/token-plan-product-updates)
@@ -33,6 +33,15 @@ stay unpriced; OpenAI's 30m/12h writes are not mapped to 5m/1h. Startup imports 
 once into existing databases without recalculating historical estimates. Other models keep
 their existing versioned references. [Current checks](../../validation/desktop-usage/maintenance-current.md)
 record exact rows, sources and regression scope.
+
+The December 2 catalogue adds the four OpenAI Healthcare configuration IDs and Mistral
+Multimodal Embed (Clipstral) as model identities. The bundle leaves the Healthcare
+context-tier schedules and Clipstral prices unspecified. The independent Standard API row
+for `chat-latest` starts at its November 24 update. Its price follows the exact API routing
+ID and gives no serving-snapshot or subscription information. See the
+[OpenAI changelog](https://developers.openai.com/api/docs/changelog#november-2026),
+[Standard prices](https://developers.openai.com/api/docs/pricing#specialized-models)
+and [Clipstral model card](https://docs.mistral.ai/models/mistral-multimodal-embed).
 
 <a id="调研范围与方法"></a>
 

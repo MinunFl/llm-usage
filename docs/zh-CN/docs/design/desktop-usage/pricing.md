@@ -14,7 +14,7 @@
 
 ## 内置模型参考
 
-内置的十一月参考目录将已知模型身份与价格分别保存。收录 `qwen4-max-preview` 及其
+内置参考目录将已知模型身份与价格分别保存。收录 `qwen4-max-preview` 及其
 官方别名 `qwen4.0-max-preview`，不填入按量价格：[Token Plan 说明](https://docs.qwencloud.com/token-plan/personal/token-plan-personal-overview)
 和[产品更新](https://docs.qwencloud.com/token-plan/token-plan-product-updates)证明预览可用及 Credits，
 不能建立货币价格。按用户授权，当前参考可采用 `qwen4-max` 价格，保留 Preview 型号并标明
@@ -27,6 +27,14 @@ Carbon 分别保存当前优惠与已公布的十二月价格区间。未知缓�
 30m/12h 写入价格不映射到 5m/1h。启动时将新快照幂等导入旧数据库，不重算历史估算。
 其他模型继续保留已有的版本化参考。[当前检查](../../validation/desktop-usage/maintenance-current.md)
 记录具体条目、来源和回归范围。
+
+12 月 2 日的目录增加四个 OpenAI Healthcare 配置 ID 和 Mistral Multimodal Embed
+（Clipstral）的模型身份。内置数据暂缺 Healthcare 上下文分档价目和 Clipstral 价格。
+`chat-latest` 从 11 月 24 日更新起使用独立的 Standard API 参考价，按这个精确的
+API 路由 ID 匹配。具体服务快照和订阅费用仍由实际渠道决定。见
+[OpenAI 更新记录](https://developers.openai.com/api/docs/changelog#november-2026)、
+[Standard 价目表](https://developers.openai.com/api/docs/pricing#specialized-models)
+和 [Clipstral 模型资料](https://docs.mistral.ai/models/mistral-multimodal-embed)。
 
 <a id="research-scope-and-method"></a>
 

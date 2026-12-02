@@ -17,7 +17,7 @@ pub fn offline_model_catalog() -> &'static [OfflineModel] {
     }
     static MODELS: std::sync::OnceLock<Vec<OfflineModel>> = std::sync::OnceLock::new();
     MODELS.get_or_init(|| {
-        serde_json::from_str::<Catalog>(include_str!("../prices/models-2026-11-23.json"))
+        serde_json::from_str::<Catalog>(include_str!("../prices/models-2026-12-02.json"))
             .map(|c| c.models)
             .expect("validated bundled model references")
     })
@@ -134,7 +134,8 @@ pub fn reference_price_substitutes<'a>(
 
 /// Vendor identity is separate from the Agent's billing channel.
 pub fn official_providers(model: &str) -> &'static [&'static str] {
-    if model.starts_with("gpt-")
+    if model == "chat-latest"
+        || model.starts_with("gpt-")
         || ["o1", "o3", "o4"]
             .iter()
             .any(|p| model == *p || model.starts_with(&format!("{p}-")))

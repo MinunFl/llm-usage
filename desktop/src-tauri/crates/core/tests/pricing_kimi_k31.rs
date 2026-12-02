@@ -221,7 +221,7 @@ fn kimi_k31_old_database_loads_new_seed_and_prices_details_and_archives_without_
         .unwrap();
     let before = storage.cost_summary(&q).unwrap();
     assert_eq!(before.current_sim.unpriced_reasons.values().sum::<i64>(), 1);
-    let old_snapshots = serde_json::to_value(storage.list_price_snapshots().unwrap()).unwrap();
+    let old_snapshots = storage.list_price_snapshots().unwrap();
     drop(storage);
     let storage = llm_usage_core::storage::Storage::open(&dir.db_path()).unwrap();
     storage.ensure_seed_price_snapshot(now()).unwrap();
@@ -245,13 +245,15 @@ fn kimi_k31_old_database_loads_new_seed_and_prices_details_and_archives_without_
     let retained: Vec<_> = snapshots
         .into_iter()
         .filter(|s| {
-            s.snapshot_id != SNAPSHOT
-                && s.snapshot_id != "seed-2026-11-16"
-                && s.snapshot_id != "seed-2026-11-16-gpt-5.6-luna"
-                && s.snapshot_id != "seed-2026-11-23"
+            old_snapshots
+                .iter()
+                .any(|old| old.snapshot_id == s.snapshot_id)
         })
         .collect();
-    assert_eq!(serde_json::to_value(retained).unwrap(), old_snapshots);
+    assert_eq!(
+        serde_json::to_value(retained).unwrap(),
+        serde_json::to_value(old_snapshots).unwrap()
+    );
     let after = storage.cost_summary(&q).unwrap();
     assert_eq!(
         serde_json::to_value(&after.at_time).unwrap(),

@@ -1,6 +1,57 @@
 {
-  "verified_at": "2026-11-23",
+  "verified_at": "2026-12-02",
   "models": [
+    {
+      "id": "gpt-6.2-astra-healthcare",
+      "aliases": [],
+      "provider_id": "openai",
+      "pricing_available": false,
+      "source_urls": ["https://developers.openai.com/api/docs/changelog#november-2026"],
+      "note": "Healthcare configuration with its own model ID. No bundled context-tier schedule."
+    },
+    {
+      "id": "gpt-6.2-sol-healthcare",
+      "aliases": [],
+      "provider_id": "openai",
+      "pricing_available": false,
+      "source_urls": ["https://developers.openai.com/api/docs/changelog#november-2026"],
+      "note": "Healthcare configuration with its own model ID. No bundled context-tier schedule."
+    },
+    {
+      "id": "gpt-6-astra-healthcare",
+      "aliases": [],
+      "provider_id": "openai",
+      "pricing_available": false,
+      "source_urls": ["https://developers.openai.com/api/docs/changelog#november-2026"],
+      "note": "Healthcare configuration with its own model ID. No bundled context-tier schedule."
+    },
+    {
+      "id": "gpt-6.1-sol-healthcare",
+      "aliases": [],
+      "provider_id": "openai",
+      "pricing_available": false,
+      "source_urls": ["https://developers.openai.com/api/docs/changelog#november-2026"],
+      "note": "Healthcare configuration with its own model ID. No bundled context-tier schedule."
+    },
+    {
+      "id": "chat-latest",
+      "aliases": [],
+      "provider_id": "openai",
+      "pricing_available": true,
+      "source_urls": [
+        "https://developers.openai.com/api/docs/changelog#november-2026",
+        "https://developers.openai.com/api/docs/pricing#specialized-models"
+      ],
+      "note": "API reference for this exact routing ID. The serving snapshot can change."
+    },
+    {
+      "id": "clipstral",
+      "aliases": ["mistral-multimodal-embed"],
+      "provider_id": "mistral",
+      "pricing_available": false,
+      "source_urls": ["https://docs.mistral.ai/models/mistral-multimodal-embed"],
+      "note": "Mistral open-weight multimodal embedding model."
+    },
     {
       "id": "glm-5.4",
       "aliases": [],

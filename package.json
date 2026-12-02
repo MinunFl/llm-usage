@@ -1,6 +1,6 @@
 {
   "name": "llm-usage",
-  "version": "0.5.6",
+  "version": "0.5.7",
   "private": true,
   "description": "Doc tooling and root command entry for the llm-usage repository; the desktop app keeps its own manifest under desktop/.",
   "scripts": {
@@ -42,8 +42,8 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
-    "@astrojs/starlight": "^0.43.1",
-    "astro": "^7.4.13",
+    "@astrojs/starlight": "^0.43.2",
+    "astro": "^7.4.14",
     "github-slugger": "^2.0.0",
     "katex": "^0.19.1",
     "markdownlint-cli2": "^0.24.2",
@@ -57,5 +57,5 @@
   "overrides": {
     "katex": "^0.19.1"
   },
-  "packageManager": "pnpm@12.21.0"
+  "packageManager": "pnpm@12.25.1"
 }

@@ -28,7 +28,7 @@
       ]
     },
     ".github/workflows/ci.yml": {
-      "codeHash": "d05d20bcce498becffb6860e6afe4647000ec195091403940ebc2c77b4f36b5b",
+      "codeHash": "12a3ac5f8edf9e21468a37fa7aa68226c92c50ab362786f04a2dc0a2150b9ec4",
       "comments": [
         {
           "id": "de393e7c2ad7dd27",
@@ -224,7 +224,7 @@
       ]
     },
     "desktop/src-tauri/Cargo.toml": {
-      "codeHash": "36f3e77857ec1051527eafd538401b0e96782518a26256cc8b54001a64e656a1",
+      "codeHash": "507ae9af8e9a268141768c1e7ce976b1096018ebdc1faa7fd73c86ace78efc7b",
       "comments": [
         {
           "id": "6b9f8559a21a75a8",
@@ -264,7 +264,7 @@
       ]
     },
     "desktop/src-tauri/crates/core/Cargo.toml": {
-      "codeHash": "c1a645ca88ee7fa716234511b79211cd3627ddecaefc94d3f6d9903a91898659",
+      "codeHash": "90e13ea609b632b39ffb183bd64611af985e9ab21d56234cf9d4a1220c308046",
       "comments": [
         {
           "id": "e82798efdbcdcbfa",
@@ -35882,7 +35882,7 @@
       ]
     },
     "desktop/src-tauri/crates/core/src/model_names.rs": {
-      "codeHash": "b5d173f29ab2041004e630f03c9b48242cae82bd3e48f22ecf7690874b8b18b5",
+      "codeHash": "b2a83f33ebe0cf37a8e989115fa6e4c69673edafdab98e6508a33c26836f6eba",
       "comments": [
         {
           "id": "90ce3eda03caa5d3",
@@ -39108,7 +39108,7 @@
       ]
     },
     "desktop/src-tauri/crates/core/src/storage/pricing.rs": {
-      "codeHash": "58418e39f5092e4165cca32529ff19bbe6e1680045d4598aa1e3b4207abe4c0f",
+      "codeHash": "dd46afcbd0c324b90e9b80ccddaf833853f4e6f992bdd94f74ec475d90408bb0",
       "comments": [
         {
           "id": "978cd10bc2f8338c",
@@ -39217,392 +39217,392 @@
         },
         {
           "id": "25be410d62d042a7",
-          "line": 122,
+          "line": 125,
           "kind": "line",
           "en": "// Preserve the original seed snapshot's public return values.",
           "zh": "// 保留原始种子快照的公开返回值。"
         },
         {
           "id": "e30462249a017460",
-          "line": 126,
+          "line": 129,
           "kind": "line",
           "en": "/// Load all price rows into the estimation price book.",
           "zh": "/// 载入全部价格行（估算用价格簿）。"
         },
         {
           "id": "7784e5d7eb6f7129",
-          "line": 131,
+          "line": 134,
           "kind": "line",
           "en": "/// List price snapshots with row counts.",
           "zh": "/// 价格快照列表（含行数）。"
         },
         {
           "id": "606ca5e26eb17ef3",
-          "line": 160,
+          "line": 163,
           "kind": "line",
           "en": "/// Select unsealed days in this timezone with revisions greater than revision_before.",
           "zh": "/// 采集后费用回填的选日：返回时区下\"修订号大于 `revision_before` 的"
         },
         {
           "id": "918267f99f688504",
-          "line": 161,
+          "line": 164,
           "kind": "line",
           "en": "/// These days were rewritten by this collection batch; sealed days remain unchanged.",
           "zh": "/// 未封存日\"（本轮事件批次重写过的日；封存日不动）。调用方在刷新起点"
         },
         {
           "id": "8c7b32760fd70ef3",
-          "line": 162,
+          "line": 165,
           "kind": "line",
           "en": "/// Capture revision_before at refresh start: retention can increment the revision after",
           "zh": "/// 捕获 revision_before——分级保留在扫描后还会 bump 修订号，不能用"
         },
         {
           "id": "f0e9ce68b4ff2f43",
-          "line": 163,
+          "line": 166,
           "kind": "line",
           "en": "/// scanning, so comparing against only the final current revision would omit changed days.",
           "zh": "/// \"当前修订号相等\"过滤。"
         },
         {
           "id": "5c9f2c9c7c737171",
-          "line": 182,
+          "line": 185,
           "kind": "line",
           "en": "/// Correct retained, unsealed estimates once after a price matching rule changes.",
           "zh": "/// 匹配规则更改后，一次性修正仍保留的未封存估算。"
         },
         {
           "id": "7c0a2fccbde26c1b",
-          "line": 183,
+          "line": 186,
           "kind": "line",
           "en": "/// Catalog refreshes do not change this marker or historical amounts.",
           "zh": "/// 价格目录刷新不会更改此标记或历史金额。"
         },
         {
           "id": "66c081dd259666a1",
-          "line": 206,
+          "line": 209,
           "kind": "line",
           "en": "/// Rebuild an unsealed day after an event batch or an explicit recalculation.",
           "zh": "/// 回填单日成本（事件批次提交后/显式重算调用；只重写未封存日）。"
         },
         {
           "id": "053c7cd8da2b4f85",
-          "line": 207,
+          "line": 210,
           "kind": "line",
           "en": "/// Keep existing costs when no detail events remain; they may represent expired details.",
           "zh": "/// 该日无明细事件时不重建（历史行可能来自已过期的明细，保持不动）。"
         },
         {
           "id": "a4ad843c4935361d",
-          "line": 225,
+          "line": 228,
           "kind": "line",
           "en": "/// Explicitly rebuild all unsealed days in this timezone that still contain detail events.",
           "zh": "/// 显式重算：回填时区下所有\"仍有明细事件的未封存日\"。"
         },
         {
           "id": "c3bc43aea947c682",
-          "line": 257,
+          "line": 260,
           "kind": "line",
           "en": "/// Historical estimates and source amounts come from daily costs. Current reference prices",
           "zh": "/// 历史估算和来源金额取自日成本行；当前参考价覆盖与用量统计相同的范围，"
         },
         {
           "id": "bf705ffab2fb115c",
-          "line": 258,
+          "line": 261,
           "kind": "line",
           "en": "/// apply to the same usage view, using mutually exclusive retained details or archives.",
           "zh": "/// 互斥使用仍保留的明细或归档用量进行计算。"
         },
         {
           "id": "cb38e2134320eb20",
-          "line": 263,
+          "line": 266,
           "kind": "line",
           "en": "/// Current references can select local hours; historical daily costs remain unchanged.",
           "zh": "/// 当前参考价可按本地小时筛选；历史日成本保持不变。"
         },
         {
           "id": "cf64a04d1b6699f6",
-          "line": 316,
+          "line": 319,
           "kind": "line",
           "en": "// 1) Daily historical estimates and source amounts.",
           "zh": "// 1) 日成本行（按发生时价 + 来源金额）。"
         },
         {
           "id": "f9492ac1dd1afda3",
-          "line": 442,
+          "line": 445,
           "kind": "line",
           "en": "// Empty-currency rows carry only unpriced event counts.",
           "zh": "// currency='' 行只携带未计价计数。"
         },
         {
           "id": "719e2942a511c7f7",
-          "line": 478,
+          "line": 481,
           "kind": "line",
           "en": "// Aggregate unpriced reasons from empty-currency rows.",
           "zh": "// 未计价原因直方图（currency='' 行聚合）。"
         },
         {
           "id": "6db2a6e04f642d14",
-          "line": 500,
+          "line": 503,
           "kind": "line",
           "en": "// Use the maximum cost-row revision in the selected range.",
           "zh": "// 数据修订引用（该范围成本行的最大修订号）。"
         },
         {
           "id": "229d5c9856e22730",
-          "line": 512,
+          "line": 515,
           "kind": "line",
           "en": "// 2) Apply current reference prices to the same detail/archive view.",
           "zh": "// 2) 按当前价格模拟，覆盖相同视图的明细与归档。"
         },
         {
           "id": "8736cfbe3e20d8b4",
-          "line": 603,
+          "line": 606,
           "kind": "line",
           "en": "/// Apply current prices to either details or the sealed summaries selected by usage queries.",
           "zh": "/// 按当前价格模拟：明细与用量查询选中的封存汇总互斥计价。"
         },
         {
           "id": "c4fb6f51a7bd14ee",
-          "line": 636,
+          "line": 639,
           "kind": "line",
           "en": "// Retained details can coexist with an imported or sealed aggregate.",
           "zh": "// 仍保留的明细可能与导入或封存的汇总同时存在。"
         },
         {
           "id": "a6e66445247d68d2",
-          "line": 637,
+          "line": 640,
           "kind": "line",
           "en": "// Match the complete source partition and count only one representation.",
           "zh": "// 按完整来源分区匹配，只统计其中一种记录。"
         },
         {
           "id": "a940679c518e140f",
-          "line": 817,
+          "line": 820,
           "kind": "line",
           "en": "// Sum exact component numerators within each displayed day/model/currency or indivisible",
           "zh": "// 在每个展示日、模型、币种或不可拆分的归档期间内，先累加各费用项的精确分子，"
         },
         {
           "id": "a571e953fb003cc2",
-          "line": 818,
+          "line": 821,
           "kind": "line",
           "en": "// archive period before rounding; roll up those amounts to keep rows and totals consistent.",
           "zh": "// 然后舍入；按这些金额计算合计，使表格各行与合计一致。"
         },
         {
           "id": "34572b7087d5c795",
-          "line": 925,
+          "line": 928,
           "kind": "line",
           "en": "/// Import within a transaction: skip identical IDs/content and reject changed content.",
           "zh": "/// 事务内导入快照（幂等：同 ID 同内容跳过；同 ID 异内容拒绝）。"
         },
         {
           "id": "3fe955923a74bf00",
-          "line": 1023,
+          "line": 1026,
           "kind": "line",
           "en": "/// Older stored hashes cover price fields only. Reimports must also compare source metadata",
           "zh": "/// 旧库中的内容哈希只覆盖价格字段；重复导入还须核对来源元数据和行注释，"
         },
         {
           "id": "128eac458aa3e1bd",
-          "line": 1024,
+          "line": 1027,
           "kind": "line",
           "en": "/// and row notes; retain the old hash algorithm while detecting changes under the same ID.",
           "zh": "/// 否则同 ID 修改这些字段会被误判为幂等。保留旧哈希算法以兼容已导入快照。"
         },
         {
           "id": "14e944513905b057",
-          "line": 1079,
+          "line": 1082,
           "kind": "line",
           "en": "/// Build case-insensitive SQL filters. Selecting unknown also includes empty and NULL",
           "zh": "/// 生成忽略大小写的 SQL 筛选条件；选择 unknown 时，空值和 NULL 也匹配，"
         },
         {
           "id": "647307ad58340281",
-          "line": 1080,
+          "line": 1083,
           "kind": "line",
           "en": "/// values, matching query::Filters; other selections exclude those values.",
           "zh": "/// 与 query::Filters 一致；其他选择不匹配空值。"
         },
         {
           "id": "f4b2584303e0a8bb",
-          "line": 1081,
+          "line": 1084,
           "kind": "line",
           "en": "/// Callers supply fixed column names; strip single quotes from selected values.",
           "zh": "/// 调用方提供固定列名；筛选值中的单引号会被剔除。"
         },
         {
           "id": "f0e92cfd4bf6932b",
-          "line": 1157,
+          "line": 1160,
           "kind": "line",
           "en": "/// Filtered, time-bounded model_call or usage_observation events with verified ownership.",
           "zh": "/// 所属来源已核对、符合时间和筛选条件的 model_call 或 usage_observation 事件。"
         },
         {
           "id": "718fc2ba9351910d",
-          "line": 1158,
+          "line": 1161,
           "kind": "line",
           "en": "/// Map token fields with quality other than reported/derived to None.",
           "zh": "/// token 字段的 quality 不是 reported/derived 时设为 None。"
         },
         {
           "id": "4d813835b8804e4e",
-          "line": 1169,
+          "line": 1172,
           "kind": "line",
           "en": "/// Source amounts from cost_* columns; keep Reported and Estimated rows separate.",
           "zh": "/// 来源记录金额（cost_* 列；Reported/Estimated 分别成行）。"
         },
         {
           "id": "88c65b1265a72e30",
-          "line": 1311,
+          "line": 1314,
           "kind": "line",
           "en": "/// Rebuild a day in one transaction: replace unsealed costs with estimates and source amounts.",
           "zh": "/// 单日回填的事务内实现：删除未封存成本行 → 事件计价 + 来源金额 → 重插。"
         },
         {
           "id": "d2ee250db2edacbf",
-          "line": 1342,
+          "line": 1345,
           "kind": "line",
           "en": "// Group by instance, agent, provider, model, currency, and cost kind.",
           "zh": "// 累计键：instance/agent/provider/model/currency/kind。"
         },
         {
           "id": "efc477af8af0048e",
-          "line": 1438,
+          "line": 1441,
           "kind": "line",
           "en": "// Temporary observations can move. Store occurrence-time estimates when they settle.",
           "zh": "// 暂计观测值可以移动。结算时再保存按发生时间计算的估算。"
         },
         {
           "id": "c87d341f0a690fb4",
-          "line": 1465,
+          "line": 1468,
           "kind": "line",
           "en": "// 1) Estimate using prices at occurrence time.",
           "zh": "// 1) 按发生时价估算。"
         },
         {
           "id": "45cb525b2a66eeca",
-          "line": 1525,
+          "line": 1528,
           "kind": "line",
           "en": "// 2) Retain reported amounts and source estimates as separate kinds.",
           "zh": "// 2) 来源记录金额（reported / 来源自身估算，分列）。"
         },
         {
           "id": "e20dda71c5970454",
-          "line": 1618,
+          "line": 1621,
           "kind": "line",
           "en": "/// Cost filters use query::Filters rules: AND across fields, OR within a field;",
           "zh": "/// 费用筛选与 query::Filters 一致：不同字段使用 AND，同一字段使用 OR；"
         },
         {
           "id": "46b3027fdbe9e8a0",
-          "line": 1619,
+          "line": 1622,
           "kind": "line",
           "en": "/// unknown matches empty values, and instances Some([]) selects no available source.",
           "zh": "/// \"unknown\" 匹配空值；instances Some([]) = 无可用来源）。"
         },
         {
           "id": "818bc9b5946e61ab",
-          "line": 1628,
+          "line": 1631,
           "kind": "line",
           "en": "/// Cost summary request.",
           "zh": "/// 费用汇总请求。"
         },
         {
           "id": "82db2dfd3ba792b5",
-          "line": 1632,
+          "line": 1635,
           "kind": "line",
           "en": "/// Inclusive local date in YYYY-MM-DD format.",
           "zh": "/// 本地日 YYYY-MM-DD（含端点）。"
         },
         {
           "id": "3c49a27949132dcd",
-          "line": 1640,
+          "line": 1643,
           "kind": "line",
           "en": "/// Amounts by currency; currencies are never merged (E8).",
           "zh": "/// 按币种分列的金额行（不同币种不合并；E8）。"
         },
         {
           "id": "73bc7effe2c06643",
-          "line": 1644,
+          "line": 1647,
           "kind": "line",
           "en": "/// Upper bound for the same priced components when archived request tiers are unknown.",
           "zh": "/// 归档中各请求的上下文档位未知时，对同一组已计价费用项给出上界。"
         },
         {
           "id": "c5aeae007b75a69a",
-          "line": 1663,
+          "line": 1666,
           "kind": "line",
           "en": "/// Events priced with an official pay-as-you-go reference because no exact match exists.",
           "zh": "/// 官方提供商回退计价的事件数（无精确匹配时参考官方按量价）。"
         },
         {
           "id": "a71da51e835e720d",
-          "line": 1766,
+          "line": 1769,
           "kind": "line",
           "en": "/// One estimation mode: currency rows and unpriced reasons.",
           "zh": "/// 单一估算模式的汇总（按币种行 + 未计价原因）。"
         },
         {
           "id": "1a622aedae673e45",
-          "line": 1770,
+          "line": 1773,
           "kind": "line",
           "en": "/// Counts of events by unpriced reason.",
           "zh": "/// 未计价原因直方图（reason → 事件数）。"
         },
         {
           "id": "6c1e01dca4131250",
-          "line": 1772,
+          "line": 1775,
           "kind": "line",
           "en": "/// Reference evaluation time and detail coverage flag; unused by at_time.",
           "zh": "/// 模拟模式的评估时点/明细受限标记（at_time 不用）。"
         },
         {
           "id": "dc111db69b827563",
-          "line": 1777,
+          "line": 1780,
           "kind": "line",
           "en": "/// Cost response with data_revision and the referenced price_basis snapshot set.",
           "zh": "/// 费用汇总响应（估算引用 data_revision 与 price_basis 快照集合）。"
         },
         {
           "id": "6aec168f85e7ab6d",
-          "line": 1780,
+          "line": 1783,
           "kind": "line",
           "en": "/// Historical estimates stored in daily cost rows.",
           "zh": "/// 按发生时价估算（持久化日成本行）。"
         },
         {
           "id": "00b6c7a4c734c132",
-          "line": 1782,
+          "line": 1785,
           "kind": "line",
           "en": "/// Source reports and source estimates, kept separate by kind and currency.",
           "zh": "/// 来源记录金额（reported + 来源自身估算，分列币种）。"
         },
         {
           "id": "7e846f8e8fb75930",
-          "line": 1784,
+          "line": 1787,
           "kind": "line",
           "en": "/// Current reference estimates from mutually exclusive known detail or archive usage.",
           "zh": "/// 按当前价格模拟（互斥使用明细或归档中的已知用量）。"
         },
         {
           "id": "6af02e9ed8fd6d19",
-          "line": 1786,
+          "line": 1789,
           "kind": "line",
           "en": "/// Price snapshots referenced by at_time.",
           "zh": "/// at_time 引用的价格快照。"
         },
         {
           "id": "793d347297bf20ca",
-          "line": 1818,
+          "line": 1821,
           "kind": "line",
           "en": "/// Seal daily costs at detail retention expiry, preserving historical amounts.",
           "zh": "/// 封存日成本行（明细层保留截止时调用；历史金额不再改写）。"
         },
         {
           "id": "975b4cf0c325d6ba",
-          "line": 1831,
+          "line": 1834,
           "kind": "line",
           "en": "/// Delete daily costs with daily_usage using the same daily retention cutoff.",
           "zh": "/// 日层清理时同步清理日成本行（随日层保留期；与 daily_usage 同 cutoff）。"
@@ -48590,7 +48590,7 @@
       ]
     },
     "desktop/src-tauri/crates/core/tests/pricing_v29.rs": {
-      "codeHash": "a3a2f2424f25a421d1f4c230aeb232cfd3deaa9598ee5d22aeb4578fbeb6fc7f",
+      "codeHash": "1c69dd1442f651998ef66c6490985a7b979017b7f2c2ff64f6525777fe6b6a85",
       "comments": [
         {
           "id": "5acb158e2019cf74",
@@ -49028,105 +49028,105 @@
         },
         {
           "id": "806003777b88546d",
-          "line": 1052,
+          "line": 1056,
           "kind": "line",
           "en": "// Rates are input/read/write5m/write1h/output/storage, in stored integer units.",
           "zh": "// 费率依次为 input/read/write5m/write1h/output/storage，采用存储所用的整数单位。"
         },
         {
           "id": "636dd1e27cf6a0a1",
-          "line": 1474,
+          "line": 1478,
           "kind": "line",
           "en": "/// Provider/model filters match selected values; missing providers do not match any named",
           "zh": "/// provider/model 筛选只匹配所选值；缺失 provider 的事件不匹配具体"
         },
         {
           "id": "a0217e291f50ed4c",
-          "line": 1475,
+          "line": 1479,
           "kind": "line",
           "en": "/// provider. The \"unknown\" filter selects missing providers, as query::Filters does.",
           "zh": "/// 供应商筛选）；\"unknown\" 筛选值命中空 provider 事件（与 query::Filters 一致）。"
         },
         {
           "id": "cae0e3157becf437",
-          "line": 1484,
+          "line": 1488,
           "kind": "line",
           "en": "// Three events: priced openai, missing provider, and priced zhipuai.",
           "zh": "// 三个事件：openai 有价、无 provider（不套价）、zhipuai 有价。"
         },
         {
           "id": "c97a85809bc67c67",
-          "line": 1536,
+          "line": 1540,
           "kind": "line",
           "en": "// Filter openai only, excluding missing-provider events. Total input 1M≥272K selects P3:",
           "zh": "// 只筛 openai：不含无 provider 事件。输入合计 1M ≥ 272K → P3 长档："
         },
         {
           "id": "c974f2203cb1bd26",
-          "line": 1537,
+          "line": 1541,
           "kind": "line",
           "en": "// input 1M×200000/1e8=2000 + output 1M×750000/1e8=7500 gives 9500 US cents.",
           "zh": "// in 1M×200000/1e8 = 2000 + out 1M×750000/1e8 = 7500 → 9500 美分。"
         },
         {
           "id": "6b07955eda701665",
-          "line": 1551,
+          "line": 1555,
           "kind": "line",
           "en": "// The \"unknown\" filter selects only missing-provider events, unpriced with channel_unknown.",
           "zh": "// \"unknown\" 筛选：只命中无 provider 事件（未计价，channel_unknown）。"
         },
         {
           "id": "e9ca90045ade19ff",
-          "line": 1570,
+          "line": 1574,
           "kind": "line",
           "en": "// Model filtering selects glm-5.3 only: P1 input 800 + output 2800=3600 fen, excluding GPT events.",
           "zh": "// 模型筛选同理：只筛 glm-5.3（P1：in 800 + out 2800 = 3600 分，不含 gpt 事件）。"
         },
         {
           "id": "a61c9e2ee48f2112",
-          "line": 1584,
+          "line": 1588,
           "kind": "line",
           "en": "/// Test official-provider fallback when the event provider has no exact price row:",
           "zh": "/// 官方供应商回退端到端（当前规则）：事件 provider 无精确价格行时"
         },
         {
           "id": "aa5ab57f370b3ad2",
-          "line": 1585,
+          "line": 1589,
           "kind": "line",
           "en": "/// use the official pay-as-you-go rate and retain fallback_event_count in daily costs and summaries.",
           "zh": "/// 参考官方 provider 按量价，日成本行与汇总记录 fallback_event_count；"
         },
         {
           "id": "91fc73db4062cab8",
-          "line": 1586,
+          "line": 1590,
           "kind": "line",
           "en": "/// Unconfigured channels may use an explicitly official same-model reference; actual channel remains unknown.",
           "zh": "/// 未配置渠道同样可参考已标官方的同型号价格，实际渠道保持未知。"
         },
         {
           "id": "a4c06b48ddc7411c",
-          "line": 1590,
+          "line": 1594,
           "kind": "line",
           "en": "// Synthetic community snapshot: official vendorA m-one; official_vendor defaults true, with $10/$50 USD rates.",
           "zh": "// 社区快照：官方 vendorA 的 m-one（official_vendor 默认 true；USD $10/$50）。"
         },
         {
           "id": "fc99b674dceb81a0",
-          "line": 1606,
+          "line": 1610,
           "kind": "line",
           "en": "// relay-x lacks an exact row; vendorA's official reference gives 1M×$10 +1M×$50=$60, or 6000 US cents.",
           "zh": "// relay-x 无精确行 → 回退 vendorA 官方行：1M×$10 + 1M×$50 = $60（6000 美分）。"
         },
         {
           "id": "8eb3902bb643fdbf",
-          "line": 1616,
+          "line": 1620,
           "kind": "line",
           "en": "// An unconfigured channel may also use this model's explicitly official reference price.",
           "zh": "// 未配置渠道同样可参考该型号已明确标记的官方价格。"
         },
         {
           "id": "2d9835e2589668e6",
-          "line": 1655,
+          "line": 1659,
           "kind": "line",
           "en": "// Current simulation also uses and counts official-provider fallback.",
           "zh": "// 按当前价格模拟同样走回退并计数。"
@@ -54378,7 +54378,7 @@
       ]
     },
     "desktop/src-tauri/src/receiver_auth.rs": {
-      "codeHash": "b3323e3c31e9e6382c71eeca570d53301051c06a3f29616840225daf1bb4ff30",
+      "codeHash": "c019f93807017562c7749f6e0af7c04345ae44d19721d3b0e592d14f7589cdfe",
       "comments": [
         {
           "id": "e1b48a4c721095c1",
@@ -54487,7 +54487,7 @@
         },
         {
           "id": "dad8bc82da2a7379",
-          "line": 297,
+          "line": 295,
           "kind": "line",
           "en": "// CredRead returns one allocation; free it even when its content is invalid.",
           "zh": "// CredRead 返回一块分配的内存，即使内容无效也须释放。"
@@ -55010,7 +55010,7 @@
       ]
     },
     "desktop/src-tauri/src/system_tasks.rs": {
-      "codeHash": "6c2d396d3313d9686f56c55a0ced1a58cdc43dfc8b48ac6095dfea3cb0acdbde",
+      "codeHash": "4af11e432c07bc6632bc6c576302b8efd6b332ce77513839460e4a4d530a40f5",
       "comments": [
         {
           "id": "9d2e2745f22e9fb3",
@@ -55042,42 +55042,42 @@
         },
         {
           "id": "f9898b25cf90753b",
-          "line": 308,
+          "line": 307,
           "kind": "line",
           "en": "// Explicit UTC boundary avoids ambiguous local time on registration day.",
           "zh": "// 显式 UTC 边界避免注册日的本地时间歧义。"
         },
         {
           "id": "e657e81e344d3231",
-          "line": 333,
+          "line": 332,
           "kind": "line",
           "en": "/// Enumerate only the apply task root; keep foreign names/users/executables",
           "zh": "/// 仅枚举 apply 使用的任务根；保留其他名称、用户、可执行文件"
         },
         {
           "id": "500dac767f201d7e",
-          "line": 334,
+          "line": 333,
           "kind": "line",
           "en": "/// and changed arguments. Hold database ownership locks until finished.",
           "zh": "/// 及已变更参数；结束前始终持有数据库归属锁。"
         },
         {
           "id": "75321c5ee25e6c42",
-          "line": 394,
+          "line": 396,
           "kind": "line",
           "en": "// Revalidate every definition before deletion; changed ownership",
           "zh": "// 删除前重新核验全部定义；归属变化"
         },
         {
           "id": "f0032865f3f6c7bd",
-          "line": 395,
+          "line": 397,
           "kind": "line",
           "en": "// aborts uninstall instead of deleting a replacement task.",
           "zh": "// 则中止卸载，不删除替换后的任务。"
         },
         {
           "id": "8f8babdde3f4b65e",
-          "line": 479,
+          "line": 481,
           "kind": "line",
           "en": "// Save disabling before calling the OS; an undeleted trigger must not scan.",
           "zh": "// 调用系统前保存禁用状态；未删除的触发器也不能采集。"

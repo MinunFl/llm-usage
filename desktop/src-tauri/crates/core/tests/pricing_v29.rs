@@ -977,13 +977,17 @@ fn v29_seed_snapshot_imports_idempotently() {
         .unwrap();
     assert!(!out1.already_present);
     assert!(out1.inserted_rows > 0);
+    let initial_snapshots = storage.list_price_snapshots().unwrap();
     let out2 = storage
         .ensure_seed_price_snapshot(ts("2026-09-30T01:00:00Z"))
         .unwrap();
     assert!(out2.already_present);
     assert_eq!(out2.inserted_rows, 0);
     let snapshots = storage.list_price_snapshots().unwrap();
-    assert_eq!(snapshots.len(), 9);
+    assert_eq!(
+        serde_json::to_value(&snapshots).unwrap(),
+        serde_json::to_value(initial_snapshots).unwrap()
+    );
     assert_eq!(
         snapshots
             .iter()

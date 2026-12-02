@@ -2,9 +2,8 @@
 
 <a id="桌面用量客户端执行计划"></a>
 
-Version: 0.5.6. Reviewed against the current manifests, registered adapters, application
-entry points, tests and design requirements on 2026-11-17. Windows 11 x64 remains the
-first desktop target; Linux/macOS CI is retained.
+Version: 0.5.7. Release dependencies and offline model data were reviewed on 2026-12-02.
+Windows 11 x64 remains the first desktop target; Linux/macOS CI is retained.
 
 The documentation deployment is complete, as confirmed by the user. Completed delivery
 scope and the applicable requirements are consolidated in
@@ -15,7 +14,8 @@ current work and unresolved limits, without the previous release/deployment narr
 
 | Item | Latest result |
 | --- | --- |
-| Dependencies | Latest compatible direct npm/Cargo libraries and pnpm, synchronized locks, Jiff 1.0 API migration. Frozen installs and unified/browser checks pass. TypeScript 6 is retained because Astro/Svelte compiler consumers exclude 7. Two upstream low-severity npm findings have no compatible fix. |
+| Dependencies | Latest compatible direct npm/Cargo libraries and pnpm, synchronized locks, Tauri 2.13 and Rust 1.100.1. TypeScript 6 is retained because Astro/Svelte compiler consumers exclude 7. |
+| December offline refresh | The 2026-12-02 catalogue adds six verified model identities. The `chat-latest` Standard API reference starts on 2026-11-24. The Healthcare configurations and Clipstral have identity entries only. See the [price snapshots](docs/design/desktop-usage/pricing.md). |
 | Offline models and pricing | Qwen4-Max-Preview retains its identity and may use a labeled Qwen4-Max current reference when its own price is absent. Terminal Preview fallback and the OpenAI `codex-auto-review` → GPT-5.6 Luna API counterpart are implemented with a separate Luna snapshot. Custom provider names use exact-model official references after snapshot-priority selection; lower-priority currency conflicts no longer suppress the selected tariff. Copilot CLI provider-name/model-id strings lose one prefix for this source only before exact matching. Display mappings remain separate from pricing. Provider/channel/date/tier safeguards and saved historical estimates are retained; see [pricing requirements](docs/design/desktop-usage/pricing.md) and [current validation](docs/validation/desktop-usage/maintenance-current.md#copilot-composite-and-omp-1822). |
 | oh-my-pi | `model_usage` imports auxiliary calls, including failures with unknown usage. The [19.4.0 journal fix](docs/validation/desktop-usage/maintenance-current.md#omp-1940-change-journal) recognizes both verified `changes.jsonl` formats without counting them as usage. The native scan completed 225 files. Unchanged old audit files recover on collection without altering transcript usage. See [18.22.0 and Codex oversized validation](docs/validation/desktop-usage/maintenance-current.md#copilot-composite-and-omp-1822) for the independent usage comparisons. |
 | Model mappings | Versioned local JSON import and opt-in public feed refresh are implemented. Default-off downloads, three-day cache, effective intervals, retained conflicts, transactional stale-worker checks and metadata-only UI refresh preserve raw identity and prices. Core/app/browser and real Windows WebView2/IPC checks pass; see [validation](docs/validation/desktop-usage/model-aliases.md) and [requirements](docs/design/desktop-usage/model-aliases.md). |

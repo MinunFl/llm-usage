@@ -103,6 +103,54 @@ fn preview_alias_is_known_without_inventing_a_price_or_aliasing_a_routing_key() 
 }
 
 #[test]
+fn december_catalogue_preserves_exact_routing_ids_and_price_dates() {
+    let models = offline_model_catalog();
+    assert_eq!(reference_model_key("mistral-multimodal-embed"), "clipstral");
+    assert_eq!(reference_model_key("openai/chat-latest"), "chat-latest");
+    assert_eq!(official_providers("chat-latest"), &["openai"]);
+    for id in [
+        "gpt-6.2-astra-healthcare",
+        "gpt-6.2-sol-healthcare",
+        "gpt-6-astra-healthcare",
+        "gpt-6.1-sol-healthcare",
+        "clipstral",
+        "glm-5.4",
+    ] {
+        assert!(models.iter().any(|m| m.id == id && !m.pricing_available));
+    }
+
+    let (_dir, storage) = temp_storage("december-model-cache");
+    let now = ts("2026-12-02T12:00:00Z");
+    storage.ensure_seed_price_snapshot(now).unwrap();
+    storage.ensure_seed_price_snapshot(now + 1).unwrap();
+    let snapshots = storage.list_price_snapshots().unwrap();
+    let december: Vec<_> = snapshots
+        .iter()
+        .filter(|s| s.snapshot_id == "seed-2026-12-02")
+        .map(|s| s.row_count)
+        .collect();
+    assert_eq!(december, [1]);
+    let book = storage.load_price_book().unwrap();
+    let mut request = event("chat-latest");
+    let effective_at = ts("2026-11-24T00:00:00Z");
+    request.occurred_at_ms = effective_at - 1;
+    assert_eq!(
+        book.estimate_at_time(&request, &EstimateOptions::default()),
+        EventEstimate::Unpriced(UnpricedReason::NoPriceRow)
+    );
+    request.occurred_at_ms = effective_at;
+    let EventEstimate::Priced(result) =
+        book.estimate_at_time(&request, &EstimateOptions::default())
+    else {
+        panic!("missing the chat-latest standard rate");
+    };
+    assert_eq!(
+        (result.currency.as_str(), result.total_amount_minor),
+        ("USD", 3500)
+    );
+}
+
+#[test]
 fn november_23_catalogue_keeps_glm_plan_unpriced_and_applies_official_api_tiers() {
     let glm = offline_model_catalog()
         .iter()

@@ -1052,8 +1052,8 @@ fn open_parent(pid: u32) -> Result<Parent, String> {
             .map(Parent)
             .map_err(|error| {
                 if error.code()
-                    == windows::core::HRESULT::from_win32(
-                        windows::Win32::Foundation::ERROR_INVALID_PARAMETER.0,
+                    == windows::core::HRESULT::from(
+                        windows::Win32::Foundation::ERROR_INVALID_PARAMETER,
                     )
                 {
                     "update_parent_process_exited".into()

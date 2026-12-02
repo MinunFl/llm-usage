@@ -118,6 +118,9 @@ impl Storage {
         let november_23 =
             crate::pricing::parse_snapshot_json(include_str!("../../prices/seed-2026-11-23.json"))?;
         import_price_snapshot_tx(&tx, &november_23, now_ms)?;
+        let december_02 =
+            crate::pricing::parse_snapshot_json(include_str!("../../prices/seed-2026-12-02.json"))?;
+        import_price_snapshot_tx(&tx, &december_02, now_ms)?;
         tx.commit()?;
         // Preserve the original seed snapshot's public return values.
         Ok(result)

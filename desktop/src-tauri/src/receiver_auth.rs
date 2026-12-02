@@ -288,9 +288,7 @@ impl Store for SystemStore {
                 &mut ptr,
             )
         } {
-            Err(e) if e.code() == windows::core::HRESULT::from_win32(ERROR_NOT_FOUND.0) => {
-                return Ok(None)
-            }
+            Err(e) if e.code() == windows::core::HRESULT::from(ERROR_NOT_FOUND) => return Ok(None),
             Err(error) => return Err(windows_store_error("CredReadW", error)),
             Ok(()) => {}
         }
@@ -351,7 +349,7 @@ impl Store for SystemStore {
             )
         } {
             Ok(()) => Ok(()),
-            Err(e) if e.code() == windows::core::HRESULT::from_win32(ERROR_NOT_FOUND.0) => Ok(()),
+            Err(e) if e.code() == windows::core::HRESULT::from(ERROR_NOT_FOUND) => Ok(()),
             Err(error) => Err(windows_store_error("CredDeleteW", error)),
         }
     }
