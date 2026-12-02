@@ -131,6 +131,96 @@ fn base_tokens(input: i64, output: i64) -> serde_json::Value {
 }
 
 #[test]
+fn pending_message_tracks_its_own_update_time_and_settles_at_completion() {
+    let dir = TempDir::new("kilo-live-observation");
+    let created = ts("2026-12-01T23:55:00Z");
+    let updated = ts("2026-12-02T00:04:00Z");
+    let completed = ts("2026-12-02T00:10:00Z");
+    let root = build_kilo_db(
+        &dir,
+        &synthetic_kilo_projection(
+            serde_json::json!([syn_session("7.4.9", [5, 10, 0, 0, 0])]),
+            serde_json::json!([{
+                "id": "syn-live", "session_id":"syn-sess-1",
+                "time_created":created, "time_updated":updated,
+                "data":{"role":"assistant", "time":{"created":created}, "tokens":base_tokens(5, 10)}
+            }, {
+                "id": "syn-sealed", "session_id":"syn-sess-1",
+                "time_created":created, "time_updated":created,
+                "data":{"role":"assistant", "time":{"created":created}, "tokens":base_tokens(3, 4)}
+            }]),
+        ),
+    );
+    let (_, storage) = temp_storage("kilo-live-observation");
+    run_kilo(&storage, &root, NOW);
+    let details = || {
+        storage
+            .conn()
+            .query_row(
+                "SELECT lifecycle, time_basis, occurred_at_ms, total_tokens FROM usage_events
+             WHERE source_record_key='kilo:msg:syn-live'",
+                [],
+                |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, i64>(2)?,
+                        row.get::<_, i64>(3)?,
+                    ))
+                },
+            )
+            .unwrap()
+    };
+    assert_eq!(
+        details(),
+        ("partial".into(), "live_observation".into(), updated, 15)
+    );
+    assert_eq!(
+        summary(&storage, "2026-12-02", "2026-12-02")
+            .totals
+            .total_tokens_known,
+        Some(15)
+    );
+
+    let source = rusqlite::Connection::open(dir.path().join(".local/share/kilo/kilo.db")).unwrap();
+    source.execute("UPDATE message SET time_updated=?1,data=json_set(data,'$.time.completed',?2,'$.finish','stop','$.tokens',json(?3)) WHERE id='syn-live'",
+        rusqlite::params![completed+500, completed, base_tokens(5, 15).to_string()]).unwrap();
+    let outcome = run_kilo(&storage, &root, NOW + 1000)
+        .remove(0)
+        .outcome
+        .unwrap();
+    assert_eq!(
+        (outcome.added, outcome.updated, outcome.conflicts),
+        (0, 1, 0)
+    );
+    assert_eq!(
+        details(),
+        ("final".into(), "source_completion".into(), completed, 20)
+    );
+
+    let policy = llm_usage_core::retention_tiered::TieredRetentionPolicy {
+        events_days: 1,
+        ..Default::default()
+    };
+    let now = ts("2026-12-02T01:01:00Z");
+    llm_usage_core::retention_tiered::enforce_tiered_retention(&storage, "UTC", now, &policy)
+        .unwrap();
+    source.execute("UPDATE message SET time_updated=?1,data=json_set(data,'$.time.completed',?2,'$.finish','stop','$.tokens',json(?3)) WHERE id='syn-sealed'",
+        rusqlite::params![completed+700, completed+600, base_tokens(3, 40).to_string()]).unwrap();
+    let late = run_kilo(&storage, &root, NOW + 2000)
+        .remove(0)
+        .outcome
+        .unwrap();
+    assert_eq!(late.skipped, 1);
+    assert_eq!(
+        summary(&storage, "2026-12-01", "2026-12-02")
+            .totals
+            .total_tokens_known,
+        Some(27)
+    );
+}
+
+#[test]
 fn repeat_scan_does_not_double_count() {
     let dir = TempDir::new("kilo-v12-repeat");
     let root = build_kilo_db(
@@ -314,7 +404,7 @@ fn unfinished_message_completion_replaces_partial() {
         .unwrap();
     assert_eq!(lifecycle, "partial");
     assert_eq!(total, Some(15), "未完成消息的中间值照常入账");
-    assert_eq!(time_basis, "source_start");
+    assert_eq!(time_basis, "live_observation");
 
     // finish=stop, completed total and increased time_updated replace the same key as final.
     update_message(
@@ -522,4 +612,399 @@ fn recreated_database_rescans_idempotently() {
     assert_eq!(summary.totals.call_count, 1, "历史不丢也不双计");
     assert_eq!(summary.totals.total_tokens_known, Some(280));
     let _ = dir;
+}
+
+#[test]
+fn concurrent_pending_messages_reopen_unchanged_moves_and_error_settlement() {
+    let dir = TempDir::new("kilo-live-concurrent");
+    let created = ts("2026-12-01T23:55:00Z");
+    let u1 = ts("2026-12-02T00:02:00Z");
+    let u2 = ts("2026-12-02T00:03:00Z");
+    let u1_hour1 = ts("2026-12-02T01:05:00Z");
+    let settled_at = ts("2026-12-02T01:10:00Z");
+    let root = build_kilo_db(
+        &dir,
+        &synthetic_kilo_projection(
+            serde_json::json!([syn_session("7.4.9", [0; 5])]),
+            serde_json::json!([
+                {
+                    "id": "syn-a", "session_id": "syn-sess-1",
+                    "time_created": created, "time_updated": u1,
+                    "data": {"role": "assistant", "modelID": "glm-5.2", "time": {"created": created}, "tokens": base_tokens(10, 20)}
+                },
+                {
+                    "id": "syn-b", "session_id": "syn-sess-1",
+                    "time_created": created, "time_updated": u2,
+                    "data": {"role": "assistant", "modelID": "glm-5.2", "time": {"created": created}, "tokens": base_tokens(4, 6)}
+                },
+                {
+                    "id": "syn-tokenless", "session_id": "syn-sess-1",
+                    "time_created": created, "time_updated": u2,
+                    "data": {"role": "assistant", "modelID": "glm-5.2", "time": {"created": created}}
+                }
+            ]),
+        ),
+    );
+    let (db, storage) = temp_storage("kilo-live-concurrent");
+    run_kilo(&storage, &root, NOW);
+    let rev1 = storage.data_revision().unwrap();
+
+    // Tokenless unfinished message must stay SourceStart instead of fabricating LiveObservation.
+    let (tb_tokenless, occ_tokenless): (String, i64) = storage
+        .conn()
+        .query_row(
+            "SELECT time_basis, occurred_at_ms FROM usage_events WHERE source_record_key='kilo:msg:syn-tokenless'",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(
+        (tb_tokenless.as_str(), occ_tokenless),
+        ("source_start", created)
+    );
+
+    // Reopen from disk and scan unchanged: revision stays stable and rows are unchanged.
+    drop(storage);
+    let storage = llm_usage_core::storage::Storage::open(&db.db_path()).unwrap();
+    let unchanged = run_kilo(&storage, &root, NOW + 1_000)
+        .remove(0)
+        .outcome
+        .unwrap();
+    assert_eq!(
+        (unchanged.added, unchanged.updated, unchanged.unchanged),
+        (0, 0, 3)
+    );
+    assert_eq!(storage.data_revision().unwrap(), rev1);
+
+    // Move only syn-a across an hour boundary while leaving syn-b in hour 00.
+    let source = rusqlite::Connection::open(dir.path().join(".local/share/kilo/kilo.db")).unwrap();
+    source
+        .execute(
+            "UPDATE message SET time_updated=?1, data=json_set(data, '$.tokens', json(?2)) WHERE id='syn-a'",
+            rusqlite::params![u1_hour1, base_tokens(10, 35).to_string()],
+        )
+        .unwrap();
+    run_kilo(&storage, &root, NOW + 2_000);
+    let hours = llm_usage_core::query::hourly_breakdown(
+        &storage,
+        "UTC",
+        llm_usage_core::calendar::parse_date("2026-12-02").unwrap(),
+        &llm_usage_core::query::Filters::default(),
+    )
+    .unwrap();
+    assert_eq!(hours[0].total_tokens_known, Some(10));
+    assert_eq!(hours[1].total_tokens_known, Some(45));
+
+    // Settling syn-a via an error payload (without finish='stop') marks it final at completed/created time.
+    source
+        .execute(
+            "UPDATE message SET time_updated=?1, data=json_set(data, '$.error', json('{\"name\":\"Aborted\"}'), '$.time.completed', ?2) WHERE id='syn-a'",
+            rusqlite::params![settled_at, settled_at],
+        )
+        .unwrap();
+    let settled = run_kilo(&storage, &root, NOW + 3_000)
+        .remove(0)
+        .outcome
+        .unwrap();
+    assert_eq!((settled.updated, settled.conflicts), (1, 0));
+    let (lc, tb, occ, err): (String, String, i64, Option<String>) = storage
+        .conn()
+        .query_row(
+            "SELECT lifecycle, time_basis, occurred_at_ms, error_status FROM usage_events WHERE source_record_key='kilo:msg:syn-a'",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+        )
+        .unwrap();
+    assert_eq!(
+        (lc.as_str(), tb.as_str(), occ, err.as_deref()),
+        ("final", "source_completion", settled_at, Some("error"))
+    );
+    assert_eq!(
+        summary(&storage, "2026-12-02", "2026-12-02")
+            .totals
+            .total_tokens_known,
+        Some(55)
+    );
+}
+
+#[test]
+fn legacy_partial_message_upgrades_to_live_placement_preserving_observation_and_conflicts() {
+    use llm_usage_core::domain::*;
+    use llm_usage_core::identity::{content_hash, event_content_hash};
+
+    let dir = TempDir::new("kilo-live-legacy-upgrade");
+    let created = ts("2026-12-01T23:55:00Z");
+    let updated = ts("2026-12-02T00:05:00Z");
+    let root = build_kilo_db(
+        &dir,
+        &synthetic_kilo_projection(
+            serde_json::json!([syn_session("7.4.9", [0; 5])]),
+            serde_json::json!([
+                {
+                    "id": "syn-v2hash", "session_id": "syn-sess-1",
+                    "time_created": created, "time_updated": updated,
+                    "data": {"role": "assistant", "modelID": "glm-5.2", "providerID": "zhipuai-coding-plan", "time": {"created": created}, "tokens": base_tokens(10, 20)}
+                },
+                {
+                    "id": "syn-v1hash", "session_id": "syn-sess-1",
+                    "time_created": created, "time_updated": updated,
+                    "data": {"role": "assistant", "modelID": "glm-5.2", "providerID": "zhipuai-coding-plan", "time": {"created": created}, "tokens": base_tokens(7, 8)}
+                },
+                {
+                    "id": "syn-real-conflict", "session_id": "syn-sess-1",
+                    "time_created": created, "time_updated": updated,
+                    "data": {"role": "assistant", "modelID": "glm-5.2", "providerID": "zhipuai-coding-plan", "time": {"created": created}, "tokens": base_tokens(10, 20)}
+                }
+            ]),
+        ),
+    );
+    let (_, storage) = temp_storage("kilo-live-legacy-upgrade");
+    run_kilo(&storage, &root, NOW);
+
+    let instance_id: String = storage
+        .conn()
+        .query_row(
+            "SELECT source_instance_id FROM usage_events LIMIT 1",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+
+    let build_legacy_event = |id: &str, parser: &str, input: i64, output: i64, obs: i64| {
+        let mut e = evt(&instance_id, &format!("kilo:msg:{id}"), created);
+        e.schema_version = "7.4.9".into();
+        e.parser_version = parser.into();
+        e.parse_basis = Some(VersionBasis::KnownVersion);
+        e.session_id = Some("syn-sess-1".into());
+        e.agent = "kilo-code".into();
+        e.observed_at_ms = Some(obs);
+        e.source_time = Some(created.to_string());
+        e.time_basis = TimeBasis::SourceStart;
+        e.provider_id = Some("zhipuai-coding-plan".into());
+        e.model_raw = Some("glm-5.2".into());
+        e.lifecycle = Lifecycle::Partial;
+        e.source_revision = Some(updated);
+        e.usage = TokenUsage {
+            input_uncached: Some(input),
+            input_cache_read: Some(0),
+            input_cache_write: Some(0),
+            input_total: Some(input),
+            output_total: Some(output),
+            output_reasoning: Some(0),
+            total_tokens: Some(input + output),
+            source_total: Some(input + output),
+        };
+        e.quality = TokenQuality {
+            input_uncached: FieldQuality::Reported,
+            input_cache_read: FieldQuality::Reported,
+            input_cache_write: FieldQuality::Reported,
+            input_total: FieldQuality::Derived,
+            output_total: FieldQuality::Derived,
+            output_reasoning: FieldQuality::Reported,
+            total_tokens: FieldQuality::Derived,
+            source_total: FieldQuality::Reported,
+        };
+        e
+    };
+
+    let old_obs = NOW - 500_000;
+    let legacy_v2 = build_legacy_event("syn-v2hash", "kilo-message-tokens-3", 10, 20, old_obs);
+    let legacy_v1 = build_legacy_event("syn-v1hash", "kilo-message-tokens-2", 7, 8, old_obs);
+    let legacy_diff = build_legacy_event(
+        "syn-real-conflict",
+        "kilo-message-tokens-3",
+        10,
+        99,
+        old_obs,
+    );
+
+    // Rewrite stored rows to legacy SourceStart state before resetting checkpoints for replay.
+    storage
+        .conn()
+        .execute(
+            "UPDATE usage_events SET occurred_at_ms=?1, observed_at_ms=?2, time_basis='source_start',
+             parser_version='kilo-message-tokens-3', content_hash=?3, conflict=1
+             WHERE source_record_key='kilo:msg:syn-v2hash'",
+            rusqlite::params![created, old_obs, event_content_hash(&legacy_v2)],
+        )
+        .unwrap();
+    storage
+        .conn()
+        .execute(
+            "UPDATE usage_events SET occurred_at_ms=?1, observed_at_ms=?2, time_basis='source_start',
+             parser_version='kilo-message-tokens-2', content_hash=?3, conflict=0
+             WHERE source_record_key='kilo:msg:syn-v1hash'",
+            rusqlite::params![created, old_obs, content_hash(&legacy_v1)],
+        )
+        .unwrap();
+    storage
+        .conn()
+        .execute(
+            "UPDATE usage_events SET occurred_at_ms=?1, observed_at_ms=?2, time_basis='source_start',
+             parser_version='kilo-message-tokens-3', content_hash=?3, output_total=99, total_tokens=109, conflict=0
+             WHERE source_record_key='kilo:msg:syn-real-conflict'",
+            rusqlite::params![created, old_obs, event_content_hash(&legacy_diff)],
+        )
+        .unwrap();
+    storage
+        .conn()
+        .execute("DELETE FROM ingestion_checkpoints", [])
+        .unwrap();
+
+    let replay = run_kilo(&storage, &root, NOW + 5_000)
+        .remove(0)
+        .outcome
+        .unwrap();
+    assert_eq!((replay.updated, replay.conflicts), (2, 1));
+
+    let row_state = |key: &str| {
+        storage
+            .conn()
+            .query_row(
+                "SELECT time_basis, occurred_at_ms, observed_at_ms, conflict, output_total
+                 FROM usage_events WHERE source_record_key=?1",
+                [key],
+                |r| {
+                    Ok((
+                        r.get::<_, String>(0)?,
+                        r.get::<_, i64>(1)?,
+                        r.get::<_, Option<i64>>(2)?,
+                        r.get::<_, bool>(3)?,
+                        r.get::<_, Option<i64>>(4)?,
+                    ))
+                },
+            )
+            .unwrap()
+    };
+    assert_eq!(
+        row_state("kilo:msg:syn-v2hash"),
+        (
+            "live_observation".into(),
+            updated,
+            Some(old_obs),
+            true,
+            Some(20)
+        )
+    );
+    assert_eq!(
+        row_state("kilo:msg:syn-v1hash"),
+        (
+            "live_observation".into(),
+            updated,
+            Some(old_obs),
+            false,
+            Some(8)
+        )
+    );
+    assert_eq!(
+        row_state("kilo:msg:syn-real-conflict"),
+        (
+            "source_start".into(),
+            created,
+            Some(old_obs),
+            true,
+            Some(99)
+        )
+    );
+}
+
+#[test]
+fn non_tiered_retention_and_legacy_partial_archive_guard_block_late_completion() {
+    let dir = TempDir::new("kilo-live-non-tiered-retention");
+    let day1 = ts("2026-12-01T23:50:00Z");
+    let day9_done = ts("2026-12-09T00:20:00Z");
+    let root = build_kilo_db(
+        &dir,
+        &synthetic_kilo_projection(
+            serde_json::json!([syn_session("7.4.9", [0; 5])]),
+            serde_json::json!([
+                {
+                    "id": "syn-live-d1", "session_id": "syn-sess-1",
+                    "time_created": day1, "time_updated": day1,
+                    "data": {"role": "assistant", "modelID": "glm-5.2", "time": {"created": day1}, "tokens": base_tokens(5, 10)}
+                },
+                {
+                    "id": "syn-legacy-partial", "session_id": "syn-sess-1",
+                    "time_created": day1, "time_updated": day1,
+                    "data": {"role": "assistant", "modelID": "glm-5.2", "time": {"created": day1}, "tokens": base_tokens(3, 7)}
+                },
+                {
+                    "id": "syn-unknown-partial", "session_id": "syn-sess-1",
+                    "time_created": day1, "time_updated": day1,
+                    "data": {"role": "assistant", "modelID": "glm-5.2", "time": {"created": day1}}
+                }
+            ]),
+        ),
+    );
+    let (_, storage) = temp_storage("kilo-live-non-tiered-retention");
+    run_kilo(&storage, &root, NOW);
+
+    // Simulate a legacy pre-upgrade partial row whose time_basis is still source_start.
+    storage
+        .conn()
+        .execute(
+            "UPDATE usage_events SET time_basis='source_start' WHERE source_record_key='kilo:msg:syn-legacy-partial'",
+            [],
+        )
+        .unwrap();
+
+    // Non-tiered enforce_retention seals Day 1 and must guard both known-token partials,
+    // while leaving the tokenless unknown-quality partial unguarded.
+    let policy = llm_usage_core::retention::RetentionPolicy {
+        detail_days: 7,
+        diagnostics_days: 30,
+        hard_max_days: Some(365),
+    };
+    let outcome = llm_usage_core::retention::enforce_retention(
+        &storage,
+        "UTC",
+        ts("2026-12-09T00:10:00Z"),
+        &policy,
+    )
+    .unwrap();
+    assert_eq!(outcome.deleted_events, 3);
+
+    let guards: Vec<String> = {
+        let mut stmt = storage
+            .conn()
+            .prepare("SELECT scope_key FROM ingestion_checkpoints WHERE scope_key LIKE 'archived-live:%' ORDER BY scope_key")
+            .unwrap();
+        stmt.query_map([], |r| r.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    };
+    assert_eq!(
+        guards,
+        vec![
+            "archived-live:kilo:msg:syn-legacy-partial".to_string(),
+            "archived-live:kilo:msg:syn-live-d1".to_string(),
+        ]
+    );
+
+    // Completing all three after sealing blocks both overlapping known partials while admitting the previously tokenless call.
+    let source = rusqlite::Connection::open(dir.path().join(".local/share/kilo/kilo.db")).unwrap();
+    for (id, inp, out) in [
+        ("syn-live-d1", 5, 40),
+        ("syn-legacy-partial", 3, 30),
+        ("syn-unknown-partial", 8, 12),
+    ] {
+        source
+            .execute(
+                "UPDATE message SET time_updated=?1, data=json_set(data, '$.time.completed', ?1, '$.finish', 'stop', '$.tokens', json(?2)) WHERE id=?3",
+                rusqlite::params![day9_done, base_tokens(inp, out).to_string(), id],
+            )
+            .unwrap();
+    }
+    let late = run_kilo(&storage, &root, NOW + 5_000)
+        .remove(0)
+        .outcome
+        .unwrap();
+    assert_eq!((late.added, late.skipped), (1, 2));
+    assert_eq!(
+        summary(&storage, "2026-12-01", "2026-12-09")
+            .totals
+            .total_tokens_known,
+        Some(15 + 10 + 20)
+    );
 }

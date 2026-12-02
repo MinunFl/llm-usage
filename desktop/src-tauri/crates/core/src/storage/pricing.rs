@@ -651,7 +651,7 @@ impl Storage {
         }
         let mut inputs = Vec::new();
         for r in rows {
-            let hour = calendar.local_hour_of(r.event.occurred_at_ms)?;
+            let hour = calendar.local_hour_of(r.placement_ms)?;
             let sealed = sealed_partitions
                 .get(&(
                     r.instance.clone(),
@@ -663,14 +663,14 @@ impl Storage {
                 ))
                 .is_some_and(|ranges| {
                     ranges.iter().any(|(start, end, h)| {
-                        *start <= r.event.occurred_at_ms
-                            && r.event.occurred_at_ms < *end
+                        *start <= r.placement_ms
+                            && r.placement_ms < *end
                             && h.is_none_or(|h| h == i64::from(hour))
                     })
                 });
             if !sealed {
                 inputs.push((
-                    calendar.local_day_of(r.event.occurred_at_ms)?.to_string(),
+                    calendar.local_day_of(r.placement_ms)?.to_string(),
                     Some(i64::from(hour)),
                     r.event,
                     1,
@@ -1160,6 +1160,8 @@ pub(crate) struct EventWithDims {
     pub category: String,
     pub quality: String,
     pub event: crate::pricing::PricingEvent,
+    pub placement_ms: i64,
+    pub live: bool,
     pub instance: String,
     pub agent: String,
     pub provider: String,
@@ -1182,7 +1184,8 @@ pub(crate) fn collect_events_for_pricing(
                 input_total, output_total, quality_json,
                 source_instance_id, agent,
                 COALESCE(provider_id, ''), COALESCE(model_raw, ''),
-                cost_amount_minor, cost_currency, cost_kind, call_category, quality_bucket
+                cost_amount_minor, cost_currency, cost_kind, call_category, quality_bucket,
+                CASE WHEN time_basis='live_observation' THEN source_time END
          FROM usage_events
          WHERE occurred_at_ms >= ?1 AND occurred_at_ms < ?2
            AND time_basis != 'bounded_interval'
@@ -1236,6 +1239,7 @@ pub(crate) fn collect_events_for_pricing(
             r.get::<_, Option<String>>(16)?,
             r.get::<_, String>(17)?,
             r.get::<_, String>(18)?,
+            r.get::<_, Option<String>>(19)?,
         ))
     })?;
     let mut out = Vec::new();
@@ -1244,7 +1248,7 @@ pub(crate) fn collect_events_for_pricing(
             provider_id,
             model_canonical,
             model_raw,
-            occurred_at_ms,
+            placement_ms,
             input_uncached,
             input_cache_read,
             input_cache_write,
@@ -1260,6 +1264,7 @@ pub(crate) fn collect_events_for_pricing(
             source_kind,
             category,
             quality,
+            live_source_time,
         ) = row?;
         let token_quality: Option<serde_json::Value> = serde_json::from_str(&quality_json).ok();
         let known = |field: &str, value: Option<i64>| -> Option<i64> {
@@ -1275,11 +1280,16 @@ pub(crate) fn collect_events_for_pricing(
         out.push(EventWithDims {
             category,
             quality,
+            placement_ms,
+            live: live_source_time.is_some(),
             event: crate::pricing::PricingEvent {
                 provider_id,
                 model_canonical,
                 model_raw,
-                occurred_at_ms,
+                occurred_at_ms: live_source_time
+                    .as_deref()
+                    .and_then(crate::domain::source_time_ms)
+                    .unwrap_or(placement_ms),
                 input_uncached: known("input_uncached", input_uncached),
                 input_cache_read: known("input_cache_read", input_cache_read),
                 input_cache_write: known("input_cache_write", input_cache_write),
@@ -1425,7 +1435,8 @@ pub(crate) fn recompute_cost_day_tx(
     let mut accounts: Vec<Acc> = Vec::new();
     let events = collect_events_for_pricing(tx, start_ms, end_ms, &CostFilters::default())?;
     let mut books: BTreeMap<(String, String, String), PriceBook> = BTreeMap::new();
-    for row in &events {
+    // Temporary observations can move. Store occurrence-time estimates when they settle.
+    for row in events.iter().filter(|row| !row.live) {
         crate::adapters::run_policy::check()?;
         let key = crate::model_names::model_key(
             row.event

@@ -25,6 +25,7 @@ type ExistingRow = (
     Option<String>,
     String,
     Option<crate::domain::VersionBasis>,
+    TimeBasis,
 );
 
 /// Cursor and versioned parse-context updates: model state, cumulative baseline and unfinished requests.
@@ -180,9 +181,22 @@ pub(crate) fn commit_batch_tx(
         affected_days: Vec::new(),
     };
     let mut affected: BTreeSet<Date> = BTreeSet::new();
-    let mut bounded_affected = BTreeSet::new();
+    let mut period_affected = BTreeSet::new();
+    let mut expired_copilot_turns = BTreeSet::new();
     let mut pending_diagnostics: Vec<(Option<String>, DiagnosticInput)> = Vec::new();
     let mut content_conflicts = BTreeSet::new();
+    let archived_live: BTreeSet<String> = if !archive_snapshot
+        && batch
+            .events
+            .iter()
+            .any(|event| matches!(event.agent.as_str(), "kilo-code" | "vscode-copilot-chat"))
+    {
+        let mut stmt = tx.prepare("SELECT scope_key FROM ingestion_checkpoints WHERE instance_id=?1 AND scope_key GLOB 'archived-live:*'")?;
+        let rows = stmt.query_map([&batch.instance_id], |r| r.get(0))?;
+        rows.collect::<Result<_, _>>()?
+    } else {
+        BTreeSet::new()
+    };
     // Existing conflicts predate complete candidate recording unless a provenance marker says otherwise.
     tx.execute(
         "INSERT INTO ingestion_checkpoints(instance_id,scope_key,parse_context,updated_at_ms)
@@ -244,6 +258,14 @@ pub(crate) fn commit_batch_tx(
         }
         if let Some(cutoff) = cutoff.filter(|_| !archive_snapshot) {
             if event.occurred_at_ms < cutoff {
+                if event.agent == "vscode-copilot-chat"
+                    && event.record_kind == crate::domain::RecordKind::UsageObservation
+                    && event.attribution_status == crate::domain::AttributionStatus::Verified
+                {
+                    if let Some(turn_key) = copilot_turn_key(&event.source_record_key) {
+                        expired_copilot_turns.insert(turn_key.to_string());
+                    }
+                }
                 outcome.skipped += 1;
                 pending_diagnostics.push((
                     Some(eid),
@@ -259,10 +281,57 @@ pub(crate) fn commit_batch_tx(
                 continue;
             }
         }
+        if !expired_copilot_turns.is_empty()
+            && event.agent == "vscode-copilot-chat"
+            && event.record_kind == crate::domain::RecordKind::UsageObservation
+            && event.attribution_status == crate::domain::AttributionStatus::Excluded
+            && event.exclusion_reason.as_deref()
+                == Some("replaced by complete Copilot session snapshot")
+            && copilot_turn_key(&event.source_record_key)
+                .is_some_and(|turn_key| expired_copilot_turns.contains(turn_key))
+        {
+            outcome.skipped += 1;
+            pending_diagnostics.push((
+                Some(eid),
+                DiagnosticInput {
+                    event_id: None,
+                    code: "expired_by_retention".to_string(),
+                    field: Some("occurred_at_ms".to_string()),
+                    position: None,
+                    message:
+                        "replacement snapshot is older than the retention cutoff; retained observation preserved"
+                            .to_string(),
+                },
+            ));
+            continue;
+        }
+        if !archived_live.is_empty()
+            && crate::retention::archived_live_usage_key(
+                &event.agent,
+                event.record_kind.as_str(),
+                &event.source_record_key,
+            )
+            .is_some_and(|key| archived_live.contains(&key))
+        {
+            outcome.skipped += 1;
+            pending_diagnostics.push((
+                Some(eid),
+                DiagnosticInput {
+                    event_id: None,
+                    code: "live_snapshot_already_archived".into(),
+                    field: None,
+                    position: None,
+                    message:
+                        "the new full snapshot overlaps a prior observation sealed for this request"
+                            .into(),
+                },
+            ));
+            continue;
+        }
         let hash = event_content_hash(event);
         let mut existing: Option<ExistingRow> = tx
             .query_row(
-                &format!("SELECT lifecycle, source_revision, content_hash, occurred_at_ms, event_id, observed_at_ms, source_time, parser_version, {}
+                &format!("SELECT lifecycle, source_revision, content_hash, occurred_at_ms, event_id, observed_at_ms, source_time, parser_version, {}, time_basis
                  FROM usage_events WHERE source_instance_id = ?1 AND source_record_key = ?2", if parse_basis_column { "parse_basis" } else { "NULL" }),
                 params![event.source_instance_id, event.source_record_key],
                 |r| {
@@ -279,13 +348,15 @@ pub(crate) fn commit_batch_tx(
                         r.get::<_, Option<String>>(6)?,
                         r.get::<_, String>(7)?,
                         r.get::<_, Option<String>>(8)?.map(|s|crate::domain::VersionBasis::parse(&s)).transpose().map_err(|e|rusqlite::Error::ToSqlConversionFailure(Box::new(e)))?,
+                        TimeBasis::parse(&r.get::<_, String>(9)?)
+                            .map_err(|e| rusqlite::Error::ToSqlConversionFailure(Box::new(e)))?,
                     ))
                 },
             )
             .optional()?;
         // The v1 content hash included observed_at; an observation-time change alone is duplicate content.
         // Same-key final repeats differing only in occurrence/observation/native time are repeated reports, not conflicts.
-        if let Some((meta, old_ms, _, observed, old_source_time, _, _)) = &mut existing {
+        if let Some((meta, old_ms, _, observed, old_source_time, _, _, _)) = &mut existing {
             let mut legacy = event.clone();
             legacy.observed_at_ms = *observed;
             if meta.content_hash == content_hash(&legacy) {
@@ -299,7 +370,7 @@ pub(crate) fn commit_batch_tx(
         }
         let eid = existing
             .as_ref()
-            .map(|(_, _, id, _, _, _, _)| id.clone())
+            .map(|(_, _, id, _, _, _, _, _)| id.clone())
             .unwrap_or(eid);
         if !archive_snapshot
             && event.time_basis == TimeBasis::BoundedInterval
@@ -315,10 +386,19 @@ pub(crate) fn commit_batch_tx(
             continue;
         }
         let arbitration = arbitrate(
-            existing.as_ref().map(|(m, _, _, _, _, _, _)| m),
+            existing.as_ref().map(|(m, _, _, _, _, _, _, _)| m),
             event,
             &hash,
         );
+        let kilo_live_upgrade = (arbitration == Arbitration::Conflict)
+            .then_some(existing.as_ref())
+            .flatten()
+            .filter(|old| kilo_live_placement_upgrade(old, event));
+        let arbitration = if kilo_live_upgrade.is_some() {
+            Arbitration::Replace
+        } else {
+            arbitration
+        };
         if replay_candidate
             && !codex_inherited_carry_candidates_conflict(
                 event,
@@ -474,7 +554,7 @@ pub(crate) fn commit_batch_tx(
         let arbitration = if arbitration == Arbitration::Conflict
             && existing
                 .as_ref()
-                .is_some_and(|(meta, _, _, _, _, _, _)| vs_copilot_policy_upgrade(meta, event))
+                .is_some_and(|(meta, _, _, _, _, _, _, _)| vs_copilot_policy_upgrade(meta, event))
         {
             Arbitration::Replace
         } else {
@@ -486,23 +566,56 @@ pub(crate) fn commit_batch_tx(
                 outcome.added += 1;
                 let day = calendar.local_day_of(event.occurred_at_ms)?;
                 affected.insert(day);
-                if event.time_basis == TimeBasis::BoundedInterval {
-                    bounded_affected.insert(day);
+                if matches!(
+                    event.time_basis,
+                    TimeBasis::BoundedInterval | TimeBasis::LiveObservation
+                ) {
+                    period_affected.insert(day);
                 }
             }
             Arbitration::Replace => {
-                update_event(tx, event, &eid, &hash, batch.now_ms, parse_basis_column)?;
+                if let Some(old) = kilo_live_upgrade {
+                    let conflict: bool = tx.query_row(
+                        "SELECT conflict FROM usage_events WHERE event_id=?1",
+                        [&eid],
+                        |row| row.get(0),
+                    )?;
+                    let mut current = event.clone();
+                    current.observed_at_ms = old.3;
+                    update_event(tx, &current, &eid, &hash, batch.now_ms, parse_basis_column)?;
+                    if conflict || content_conflicts.contains(&eid) {
+                        tx.execute(
+                            "UPDATE usage_events SET conflict=1 WHERE event_id=?1",
+                            [&eid],
+                        )?;
+                    }
+                } else {
+                    update_event(tx, event, &eid, &hash, batch.now_ms, parse_basis_column)?;
+                }
                 outcome.updated += 1;
                 let day = calendar.local_day_of(event.occurred_at_ms)?;
                 affected.insert(day);
-                if event.time_basis == TimeBasis::BoundedInterval {
-                    bounded_affected.insert(day);
+                let old_day = existing
+                    .as_ref()
+                    .map(|row| calendar.local_day_of(row.1))
+                    .transpose()?;
+                let invalidates_period = matches!(
+                    event.time_basis,
+                    TimeBasis::BoundedInterval | TimeBasis::LiveObservation
+                ) || existing.as_ref().is_some_and(|row| {
+                    matches!(
+                        row.7,
+                        TimeBasis::BoundedInterval | TimeBasis::LiveObservation
+                    )
+                }) || old_day.is_some_and(|old_day| old_day != day)
+                    || event.attribution_status != crate::domain::AttributionStatus::Verified;
+                if invalidates_period {
+                    period_affected.insert(day);
                 }
-                if let Some((_, old_ms, _, _, _, _, _)) = existing {
-                    let old_day = calendar.local_day_of(old_ms)?;
+                if let Some(old_day) = old_day {
                     affected.insert(old_day);
-                    if event.time_basis == TimeBasis::BoundedInterval {
-                        bounded_affected.insert(old_day);
+                    if invalidates_period {
+                        period_affected.insert(old_day);
                     }
                 }
             }
@@ -528,7 +641,7 @@ pub(crate) fn commit_batch_tx(
                     params![eid],
                 )?;
                 outcome.conflicts += 1;
-                if let Some((_, old_ms, _, _, _, _, _)) = existing {
+                if let Some((_, old_ms, _, _, _, _, _, _)) = existing {
                     affected.insert(calendar.local_day_of(old_ms)?);
                 }
                 pending_diagnostics.push((
@@ -610,11 +723,12 @@ pub(crate) fn commit_batch_tx(
 
     // 4. Recompute affected timezone/day partitions without adding to sealed days; persist hours
     // in the same transaction so hourly archives survive later deletion of details.
+    for day in &period_affected {
+        crate::adapters::run_policy::check()?;
+        invalidate_source_periods(tx, &calendar, *day, &batch.instance_id)?;
+    }
     for day in &affected {
         crate::adapters::run_policy::check()?;
-        if bounded_affected.contains(day) {
-            invalidate_source_periods(tx, &calendar, *day, &batch.instance_id)?;
-        }
         recompute_day(tx, &calendar, *day, next_revision)?;
         persist_hourly_day(tx, &calendar, *day, next_revision)?;
     }
@@ -916,6 +1030,50 @@ fn codex_replay_parser_is_monotonic(old: &ExistingRow, event: &EventInput) -> bo
         (Some(old), Some(new)) => new >= old,
         _ => false,
     }
+}
+
+fn copilot_turn_key(key: &str) -> Option<&str> {
+    key.strip_prefix("vscode-chat:")?;
+    Some(
+        key.split_once("#model:")
+            .map_or(key, |(request, _)| request),
+    )
+}
+
+/// Permit the verified Kilo unfinished-message placement upgrade only when
+/// the complete prior SourceStart digest matches at the same source revision.
+fn kilo_live_placement_upgrade(old: &ExistingRow, event: &EventInput) -> bool {
+    if event.agent != "kilo-code"
+        || old.0.lifecycle != crate::domain::Lifecycle::Partial
+        || event.lifecycle != crate::domain::Lifecycle::Partial
+        || old.7 != TimeBasis::SourceStart
+        || event.time_basis != TimeBasis::LiveObservation
+        || event.source_revision != old.0.source_revision
+        || !matches!(
+            old.5.as_str(),
+            "kilo-message-tokens-1"
+                | "kilo-message-tokens-2"
+                | "kilo-message-tokens-3"
+                | "kilo-message-tokens-4"
+        )
+        || event
+            .source_time
+            .as_deref()
+            .and_then(crate::domain::source_time_ms)
+            != Some(old.1)
+    {
+        return false;
+    }
+    let mut prior = event.clone();
+    prior.occurred_at_ms = old.1;
+    prior.time_basis = TimeBasis::SourceStart;
+    prior.parser_version = old.5.clone();
+    prior.parse_basis = old.6;
+    if event_content_hash(&prior) == old.0.content_hash {
+        return true;
+    }
+    prior.observed_at_ms = old.3;
+    content_hash(&prior) == old.0.content_hash
 }
 
 /// Only parser references can change after the complete previous digest matches.
@@ -1775,7 +1933,7 @@ fn vs_copilot_policy_upgrade(existing: &crate::identity::ExistingMeta, event: &E
 }
 
 /// Drop materialized periods that can be rebuilt from their complete daily inputs.
-fn invalidate_source_periods(
+pub(crate) fn invalidate_source_periods(
     tx: &Transaction<'_>,
     calendar: &Calendar,
     day: Date,

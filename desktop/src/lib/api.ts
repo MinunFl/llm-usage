@@ -365,6 +365,7 @@ export interface SourceDto {
 
 export interface RefreshStateDto {
   running: boolean;
+  data_revision?: number;
   model_alias_revision?: string;
   started_ms: number;
   last_finished_ms: number;
@@ -500,6 +501,7 @@ export interface ZedRecollectOutcomeDto {
 /** event_details page row; token integers use decimal strings. */
 export interface EventDetailRowDto {
   interval_start_ms?: number | null;
+  live_source_ms?: number | null;
   event_id: string;
   agent: string;
   model: string | null;

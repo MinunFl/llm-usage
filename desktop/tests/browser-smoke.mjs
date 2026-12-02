@@ -155,7 +155,7 @@ await page.addInitScript(() => {
       const models = [window.substitutePricing?'k28-agent-preview':'gpt-5.4','claude-sonnet-4.6','glm-5.3'];
       const selected = q.models?.[0];
       if(selected==='gpt-5.4') await new Promise(r=>setTimeout(r,900));
-      const n=empty?0:q.first_period?(q.first_period==='2026-09-19'?3:2):selected==='gpt-5.4'?1:selected==='glm-5.3'?3:owners['codex@C:/Users/local/.codex']==='empty'?11:12;
+      const n=empty?0:q.first_period?(q.first_period==='2026-09-19'?3:2):selected==='gpt-5.4'?1:selected==='glm-5.3'?3:owners['codex@C:/Users/local/.codex']==='empty'?11:window.liveScan?.published?13:12;
       if (q.first_period && window.selectionDelay) await new Promise(r=>setTimeout(r,window.selectionDelay));
       return { data_revision:revision, timezone:settings.timezone, totals:stats(n), distinct_sessions:empty?0:27, active_days:empty?0:12,
         periods:empty?[]:Array.from({length:q.granularity==='hour'?12:q.first_day===q.last_day?1:14},(_,i)=>{
@@ -170,6 +170,10 @@ await page.addInitScript(() => {
     if(cmd==='list_sources') return {sources:['codex','claude','zcode','opencode','gemini','kimi-code'].map((agent,i)=>({instance_id:`${agent}@C:/Users/local/.${agent}`,agent,format:'local',health:i===4?'error':i===5||i===2?'degraded':'ok',available:i!==4,enabled:i!==4,origin_host_id:'local',user_id:owners[`${agent}@C:/Users/local/.${agent}`]??'default',last_success_ms:finished,compat_files:i===3?1:0,degraded_files:i===5?1:0,unsupported_files:i===2?1:0,incompatible_files:0,missing_files:i===0?2:0}))};
     if(cmd==='refresh_status') {
       if(shortRefreshEndsAt!==null&&Date.now()>=shortRefreshEndsAt) {revision++;finished++;shortRefreshEndsAt=null;}
+      if(window.liveScan) {
+        if(!window.liveScan.published) {revision++;window.liveScan.published=true;}
+        return {running:true,data_revision:revision,started_ms:finished,last_finished_ms:finished,trigger:'manual',progress_percent:50,eta_seconds:null,completed_adapters:['codex'],instances:[]};
+      }
       return {running:false,started_ms:finished-1000,last_finished_ms:finished,trigger:'manual',progress_percent:100,eta_seconds:null,completed_adapters:[],instances:[]};
     }
     if(cmd==='refresh_sources') {
@@ -237,7 +241,7 @@ await page.addInitScript(() => {
         return {day:day.toISOString().slice(0,10),weekday:(day.getUTCDay()+6)%7+1,calls:current==='empty'?0:(i*7)%40,total_tokens:current==='empty'?null:String(i*10000),available:i!==0,partial:i===1};
       })};
     }
-    if(cmd==='event_details') return {total:window.detailTotal,page:args.page,page_size:args.pageSize,rows:Array.from({length:Math.max(0,Math.min(args.pageSize,window.detailTotal-args.page*args.pageSize))},(_,i)=>({event_id:String(i),agent:'codex',model:'gpt-5.4',category:'primary',occurred_at_ms:1790550000000-i*100000,session:`session-${i}`,input:'154000',cache_read:'125000',output:'5240',total:'159240',duration_ms:'4530',lifecycle:'final'}))};
+    if(cmd==='event_details') return {total:window.detailTotal,page:args.page,page_size:args.pageSize,rows:Array.from({length:Math.max(0,Math.min(args.pageSize,window.detailTotal-args.page*args.pageSize))},(_,i)=>({event_id:String(i),agent:'codex',model:'gpt-5.4',category:'primary',occurred_at_ms:1790550000000-i*100000,live_source_ms:args.page===0&&i===0?1790546400000:null,session:`session-${i}`,input:'154000',cache_read:'125000',output:'5240',total:'159240',duration_ms:'4530',lifecycle:args.page===0&&i===0?'partial':'final'}))};
     if(cmd==='app_info') return {schema_version:7,data_revision:revision,db_path:'local/usage.sqlite',host_id:'local',exchange_format_version:'llm-usage-exchange-1'};
     if(cmd==='system_task_status') return {platform:'windows',auto_start:false,refresh_task:false};
     if(cmd==='storage_stats') return {events:10000,hourly:300,daily:500,period:45,diagnostics:3,db_bytes:5800000,wal_bytes:0};
@@ -466,6 +470,15 @@ const idleSummaryBefore=await summaryCount();
 await page.clock.runFor(10000);
 assert.equal(await page.evaluate(()=>window.appCalls.filter(c=>c.cmd==='refresh_status').length),idleStatusBefore+1,'completed handoff returns to ten-second idle polling');
 assert.equal(await summaryCount(),idleSummaryBefore,'idle polling after completion does not reload unchanged charts');
+const beforeLiveScan=await summaryCount();
+const beforeLiveTotal=await page.locator('.today-cards .value').first().textContent();
+await page.evaluate(()=>window.liveScan={published:false});
+await page.clock.runFor(10500);
+assert.equal(await page.locator('.collect-button').isDisabled(),true,'collection stays busy after a source publishes usage');
+assert.equal(await summaryCount(),beforeLiveScan+2,'a published source revision reloads history and today during collection');
+assert.notEqual(await page.locator('.today-cards .value').first().textContent(),beforeLiveTotal,'overview renders the newly committed usage');
+await page.evaluate(()=>window.liveScan=null);
+await page.clock.runFor(1000);
 await page.getByLabel('模型',{exact:true}).selectOption('gpt-5.4');
 await page.clock.runFor(250);
 await page.getByLabel('模型',{exact:true}).selectOption('glm-5.3');
@@ -763,6 +776,11 @@ await page.clock.runFor(500);
 assert.equal(await page.locator('.today-cards .value').first().textContent(),'462','source assignment updates totals even when revision is unchanged');
 await page.getByRole('navigation').first().getByRole('button',{name:'详情',exact:true}).click();
 await page.clock.runFor(500);
+const liveBadge = page.locator('.details tbody tr').first().locator('td.time small');
+assert.equal(await liveBadge.textContent(),'暂计','provisional live detail row shows temporary placement badge');
+const liveSourceFormatted = await page.evaluate(() => new Intl.DateTimeFormat('zh-CN',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false,timeZone:'Asia/Shanghai'}).format(new Date(1790546400000)));
+assert.equal(await liveBadge.getAttribute('title'),`来源记录时间 ${liveSourceFormatted}`,'provisional live badge tooltip shows native source time in statistics timezone');
+assert.equal(await page.locator('.details tbody tr').nth(1).locator('td.time small').count(),0,'settled detail row does not show provisional badge');
 await page.screenshot({path:out+'details-light.png',fullPage:true});
 await page.getByRole('button',{name:'下一页',exact:true}).click();
 await page.clock.runFor(200);

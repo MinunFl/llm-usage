@@ -1539,6 +1539,7 @@ pub struct EventDetailRow {
     pub display_model: Option<String>,
     pub call_category: String,
     pub occurred_at_ms: i64,
+    pub live_source_ms: Option<i64>,
     pub interval_start_ms: Option<i64>,
     pub session_id: Option<String>,
     pub input_total: Option<i64>,
@@ -1591,7 +1592,8 @@ pub fn event_details(
     let sql = format!(
         "SELECT event_id, agent, model_raw, call_category, occurred_at_ms, session_id,
                 input_total, input_cache_read, output_total, total_tokens, duration_ms, lifecycle,provider_id,model_canonical,
-                CASE WHEN time_basis='bounded_interval' THEN interval_start_ms END
+                CASE WHEN time_basis='bounded_interval' THEN interval_start_ms END,
+                CASE WHEN time_basis='live_observation' THEN source_time END
          FROM usage_events {where_clause}
          ORDER BY occurred_at_ms DESC,
                   (time_basis='bounded_interval' AND record_kind='model_call'),
@@ -1609,14 +1611,18 @@ pub fn event_details(
         let agent: String = r.get(1)?;
         let provider: Option<String> = r.get(12)?;
         let interval_start: Option<i64> = r.get(14)?;
+        let live_source_ms = r
+            .get::<_, Option<String>>(15)?
+            .as_deref()
+            .and_then(crate::domain::source_time_ms);
         let display = canonical.filter(|m| !m.is_empty()).or_else(|| {
             model.as_ref().map(|m| {
                 aliases.label(
                     m,
                     &agent,
                     provider.as_deref(),
-                    interval_start.unwrap_or(at),
-                    at.saturating_add(1),
+                    interval_start.or(live_source_ms).unwrap_or(at),
+                    live_source_ms.unwrap_or(at).saturating_add(1),
                 )
             })
         });
@@ -1627,6 +1633,7 @@ pub fn event_details(
             model_raw: model,
             call_category: r.get(3)?,
             occurred_at_ms: r.get(4)?,
+            live_source_ms,
             interval_start_ms: interval_start,
             session_id: r.get(5)?,
             input_total: r.get(6)?,

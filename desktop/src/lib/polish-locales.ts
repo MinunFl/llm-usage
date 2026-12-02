@@ -83,6 +83,18 @@ const manualOnly: Record<string,string> = {
   'pt-BR':'Coletar apenas estas pastas manuais (ignorar fontes padrão e cotas da conta)',
   ru:'Собирать только из этих каталогов (без стандартных источников и квот аккаунта)',
 };
+const liveDetails: Record<string, [string, string]> = {
+  'zh-CN': ['暂计', '来源记录时间 {time}'],
+  'zh-TW': ['暫計', '來源紀錄時間 {time}'],
+  en: ['Provisional', 'Source record time {time}'],
+  ja: ['暫定', 'ソースの記録時刻 {time}'],
+  ko: ['잠정', '원본 기록 시각 {time}'],
+  es: ['Provisional', 'Hora del registro de origen: {time}'],
+  fr: ['Provisoire', 'Heure du relevé source : {time}'],
+  de: ['Vorläufig', 'Zeitpunkt des Quelldatensatzes: {time}'],
+  'pt-BR': ['Provisório', 'Horário do registro de origem: {time}'],
+  ru: ['Предварительно', 'Время исходной записи: {time}'],
+};
 export const polishCatalogs=Object.fromEntries(Object.entries(phrases).map(([locale,values])=>{
   if(values.length!==keys.length) throw new Error('Incomplete polish translations: '+locale);
   return [locale,{
@@ -97,5 +109,7 @@ export const polishCatalogs=Object.fromEntries(Object.entries(phrases).map(([loc
     'cleanup.committed': cleanupPhrases[locale][2],
     'dashboard.keyboardHint': keyboardHints[locale],
     'settings.manualRootsOnly': manualOnly[locale],
+    'details.live': liveDetails[locale][0],
+    'details.liveSourceTime': liveDetails[locale][1],
   }];
 }));

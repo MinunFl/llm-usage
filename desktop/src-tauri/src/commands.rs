@@ -789,8 +789,12 @@ pub fn refresh_sources(
 pub fn refresh_status(state: tauri::State<'_, Arc<AppState>>) -> Result<serde_json::Value, String> {
     let mut value = serde_json::to_value(&*state.refresh.lock().unwrap())
         .map_err(|e| err("serialize", e.to_string()))?;
-    value["model_alias_revision"] =
-        llm_usage_core::model_aliases::revision(&crate::app_state::read_conn(&state)).into();
+    let storage = crate::app_state::read_conn(&state);
+    value["model_alias_revision"] = llm_usage_core::model_aliases::revision(&storage).into();
+    value["data_revision"] = storage
+        .data_revision()
+        .map_err(|e| err("db", e.to_string()))?
+        .into();
     Ok(value)
 }
 
@@ -1933,6 +1937,7 @@ pub fn event_details(
             "display_model": r.display_model,
             "category": r.call_category,
             "occurred_at_ms": r.occurred_at_ms,
+            "live_source_ms": r.live_source_ms,
             "interval_start_ms": r.interval_start_ms,
             "session": r.session_id,
             "input": opt_num(r.input_total),

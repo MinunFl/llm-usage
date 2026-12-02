@@ -37,7 +37,7 @@ pub const COPILOT_CHAT_PARSER_VERSION: &str = "vscode-copilot-chat-session-log-2
 
 // Replay old cursors once to correct source health and daily missing-field counts.
 // Keep existing revision/tracked_events; resetting them could restore an older snapshot.
-const SCAN_POLICY_VERSION: u32 = 1;
+const SCAN_POLICY_VERSION: u32 = 2;
 
 pub fn should_scan_unchanged(stored: &StoredScanState) -> bool {
     stored
@@ -644,6 +644,23 @@ pub fn scan(
         .unwrap_or_default();
     let mut events = Vec::new();
     let mut replaced_turns = std::collections::BTreeSet::new();
+    let mut tracked_live_by_turn: std::collections::BTreeMap<&str, Vec<&EventInput>> =
+        std::collections::BTreeMap::new();
+    for event in &context.tracked_events {
+        if event.record_kind == RecordKind::UsageObservation
+            && event.time_basis == TimeBasis::LiveObservation
+            && event.usage != TokenUsage::default()
+        {
+            let turn_key = event
+                .source_record_key
+                .split_once("#model:")
+                .map_or(event.source_record_key.as_str(), |(base, _)| base);
+            tracked_live_by_turn
+                .entry(turn_key)
+                .or_default()
+                .push(event);
+        }
+    }
     for (index, request) in requests.iter().enumerate() {
         crate::adapters::run_policy::check()?;
         // chatSessions also stores other extensions; only identified Copilot turns belong here.
@@ -702,6 +719,7 @@ pub fn scan(
             }
         };
         let lifecycle = view.lifecycle();
+        let turn_start = events.len();
         replaced_turns.insert(base_key.clone());
         let time_basis = view.time_basis();
         let model = view.model_raw();
@@ -844,6 +862,7 @@ pub fn scan(
         // Each identified toolCallRound contributes one observed main-loop call; token usage
         // comes from turn observations. User-turn/model-summary row counts do not count underlying calls.
         let mut round_ids = std::collections::BTreeSet::new();
+        let mut latest = occurred_ms;
         for round in &view.rounds {
             let Some(id) = round
                 .get("id")
@@ -862,17 +881,10 @@ pub fn scan(
             if !round_ids.insert(id) {
                 continue;
             }
-            let Some(mut call) = events
-                .iter()
-                .rev()
-                .find(|e| {
-                    e.source_record_key.starts_with(&base_key)
-                        && e.record_kind == RecordKind::UsageObservation
-                })
-                .cloned()
-            else {
+            let Some(mut call) = events.get(turn_start).cloned() else {
                 continue;
             };
+            latest = latest.max(ts);
             call.source_record_key = format!("{base_key}#round:{id}");
             call.record_kind = RecordKind::ModelCall;
             call.model_raw = round
@@ -888,6 +900,44 @@ pub fn scan(
             call.error_status = None;
             call.lifecycle = Lifecycle::Final;
             events.push(call);
+        }
+        if matches!(view.model_state_value, Some(0 | 4)) && time_basis == TimeBasis::SourceStart {
+            let mut previous_point = occurred_ms;
+            let mut prior_usage: std::collections::BTreeMap<&str, &TokenUsage> =
+                std::collections::BTreeMap::new();
+            if let Some(priors) = tracked_live_by_turn.get(base_key.as_str()) {
+                for prior in priors.iter().copied().filter(|prior| {
+                    prior
+                        .source_time
+                        .as_deref()
+                        .and_then(crate::domain::source_time_ms)
+                        == Some(occurred_ms)
+                }) {
+                    previous_point = previous_point.max(prior.occurred_at_ms);
+                    prior_usage.insert(prior.source_record_key.as_str(), &prior.usage);
+                }
+            }
+            let current_usage: std::collections::BTreeMap<&str, &TokenUsage> = events[turn_start..]
+                .iter()
+                .filter(|event| {
+                    event.record_kind == RecordKind::UsageObservation
+                        && event.usage != TokenUsage::default()
+                })
+                .map(|event| (event.source_record_key.as_str(), &event.usage))
+                .collect();
+            let changed_usage = !prior_usage.is_empty() && prior_usage != current_usage;
+            // A changed snapshot can be newer than the last recorded round. Use
+            // the observation time only when already retained counters prove a change.
+            if changed_usage && latest <= previous_point {
+                latest = latest.max(now_ms);
+            }
+            for event in &mut events[turn_start..] {
+                if event.record_kind == RecordKind::UsageObservation
+                    && event.usage != TokenUsage::default()
+                {
+                    event.place_live_usage(latest.max(previous_point));
+                }
+            }
         }
     }
     // Revise selected event fields only, ignoring body changes. A valid complete replay
@@ -1108,7 +1158,7 @@ mod tests {
     }
 
     #[test]
-    fn pending_model_state_is_partial_and_start_time_basis() {
+    fn pending_model_state_with_no_updates_uses_initial_observation_point() {
         let path = temp_log(
             "partial",
             &[
@@ -1122,8 +1172,110 @@ mod tests {
         let outcome = run(&path);
         assert_eq!(outcome.events.len(), 1);
         assert_eq!(outcome.events[0].lifecycle, Lifecycle::Partial);
-        assert_eq!(outcome.events[0].time_basis, TimeBasis::SourceStart);
+        assert_eq!(outcome.events[0].time_basis, TimeBasis::LiveObservation);
         assert_eq!(outcome.events[0].occurred_at_ms, 1_790_783_284_143);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn simultaneous_pending_requests_use_their_own_round_times() {
+        let path = temp_log(
+            "pending-round-times",
+            &[header(
+                r#"[
+          {"requestId":"a","timestamp":1790783284143,"modelState":{"value":0},
+                    "completionTokens":25,"result":{"metadata":{"toolCallRounds":[{"id":"a1","timestamp":1790786862030}]}}},
+          {"requestId":"aa","timestamp":1790783284144,"modelState":{"value":4},
+                    "completionTokens":12,"result":{"metadata":{"toolCallRounds":[{"id":"aa1","timestamp":1790783870870}]}}},
+          {"requestId":"closed","timestamp":1790783284144,
+           "modelState":{"value":1,"completedAt":1790783862030},"completionTokens":30}
+        ]"#,
+            )],
+        );
+        let outcome = run(&path);
+        let observations: Vec<_> = outcome
+            .events
+            .iter()
+            .filter(|event| event.record_kind == RecordKind::UsageObservation)
+            .map(|event| {
+                (
+                    event.lifecycle,
+                    event.time_basis,
+                    event.occurred_at_ms,
+                    event.usage.output_total,
+                )
+            })
+            .collect();
+        assert_eq!(
+            observations,
+            [
+                (
+                    Lifecycle::Partial,
+                    TimeBasis::LiveObservation,
+                    1_790_786_862_030,
+                    Some(25)
+                ),
+                (
+                    Lifecycle::Partial,
+                    TimeBasis::LiveObservation,
+                    1_790_783_870_870,
+                    Some(12)
+                ),
+                (
+                    Lifecycle::Final,
+                    TimeBasis::SourceCompletion,
+                    1_790_783_862_030,
+                    Some(30)
+                ),
+            ]
+        );
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn changed_pending_counters_without_new_rounds_move_once() {
+        use std::io::Write;
+
+        let path = temp_log(
+            "untimed-pending-updates",
+            &[header(
+                r#"[
+          {"requestId":"a","timestamp":1790783284143,"modelState":{"value":0},"completionTokens":25},
+          {"requestId":"b","timestamp":1790783284144,"modelState":{"value":0},"completionTokens":12}
+        ]"#,
+            )],
+        );
+        let first = run(&path);
+        let mut file = std::fs::OpenOptions::new()
+            .append(true)
+            .open(&path)
+            .unwrap();
+        writeln!(
+            file,
+            "{}",
+            serde_json::json!({"kind":1,"k":["requests",0,"completionTokens"],"v":31})
+        )
+        .unwrap();
+        drop(file);
+        let scan_again = |prior: ScanOutcome, now_ms| {
+            scan(
+                &target_for(&path),
+                &StoredScanState {
+                    parse_context: prior.parse_context,
+                    cursor: prior.cursor,
+                },
+                &ScanLimits::default(),
+                now_ms,
+            )
+            .unwrap()
+        };
+        let second = scan_again(first, 1_800_000_000_010);
+        assert_eq!(second.events[0].usage.output_total, Some(31));
+        assert_eq!(second.events[0].occurred_at_ms, 1_800_000_000_010);
+        assert_eq!(second.events[1].occurred_at_ms, 1_790_783_284_144);
+        let third = scan_again(second, 1_800_000_000_020);
+        assert_eq!(third.events[0].occurred_at_ms, 1_800_000_000_010);
+        assert_eq!(third.events[1].occurred_at_ms, 1_790_783_284_144);
         let _ = std::fs::remove_file(&path);
     }
 
@@ -1470,5 +1622,215 @@ mod tests {
             parse_context: repaired.parse_context
         }));
         let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn pending_switch_from_default_to_model_totals_advances_and_tombstones() {
+        use std::io::Write;
+
+        let path = temp_log(
+            "pending-default-to-model-totals",
+            &[header(
+                r#"[{"requestId":"req_mt","timestamp":1790783284143,"modelState":{"value":0},"completionTokens":25}]"#,
+            )],
+        );
+        let scan_with = |prior: Option<ScanOutcome>, now_ms| {
+            let state = prior
+                .map(|o| StoredScanState {
+                    parse_context: o.parse_context,
+                    cursor: o.cursor,
+                })
+                .unwrap_or_default();
+            scan(&target_for(&path), &state, &ScanLimits::default(), now_ms).unwrap()
+        };
+
+        let first = scan_with(None, 1_800_000_000_000);
+        assert_eq!(first.events.len(), 1);
+        assert_eq!(first.events[0].occurred_at_ms, 1_790_783_284_143);
+
+        // Counter increase without a newer round advances live placement to now_ms.
+        {
+            let mut file = std::fs::OpenOptions::new()
+                .append(true)
+                .open(&path)
+                .unwrap();
+            writeln!(
+                file,
+                "{}",
+                serde_json::json!({"kind":1,"k":["requests",0,"completionTokens"],"v":31})
+            )
+            .unwrap();
+        }
+        let second = scan_with(Some(first), 1_800_000_000_010);
+        assert_eq!(second.events[0].occurred_at_ms, 1_800_000_000_010);
+
+        // Switching to modelTotals while still pending must keep turn continuity, advance once,
+        // and tombstone the superseded default observation.
+        {
+            let mut file = std::fs::OpenOptions::new()
+                .append(true)
+                .open(&path)
+                .unwrap();
+            writeln!(
+                file,
+                "{}",
+                serde_json::json!({
+                    "kind":1,
+                    "k":["requests",0,"modelTotals"],
+                    "v":[{"model":"gpt-5.5","inputTokens":100,"outputTokens":40}]
+                })
+            )
+            .unwrap();
+        }
+        let third = scan_with(Some(second), 1_800_000_000_020);
+        let active: Vec<&EventInput> = third
+            .events
+            .iter()
+            .filter(|e| e.attribution_status == AttributionStatus::Verified)
+            .collect();
+        let tombstones: Vec<&EventInput> = third
+            .events
+            .iter()
+            .filter(|e| e.attribution_status == AttributionStatus::Excluded)
+            .collect();
+        assert_eq!(active.len(), 1);
+        assert!(active[0].source_record_key.ends_with("#model:gpt-5.5"));
+        assert_eq!(active[0].time_basis, TimeBasis::LiveObservation);
+        assert_eq!(active[0].occurred_at_ms, 1_800_000_000_020);
+        assert_eq!(active[0].source_time.as_deref(), Some("1790783284143"));
+        assert_eq!(tombstones.len(), 1);
+        assert_eq!(
+            tombstones[0].source_record_key,
+            "vscode-chat:11111111-2222-3333-4444-555555555555:req_mt"
+        );
+        assert_eq!(tombstones[0].lifecycle, Lifecycle::Corrected);
+
+        // Unchanged rescan keeps the placed timestamp stable.
+        let fourth = scan_with(Some(third), 1_800_000_000_050);
+        assert_eq!(fourth.events.len(), 1);
+        assert_eq!(fourth.events[0].occurred_at_ms, 1_800_000_000_020);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn pending_model_totals_addition_moves_and_reordering_stays_stable() {
+        use std::io::Write;
+
+        let path = temp_log(
+            "pending-model-totals-reorder",
+            &[header(
+                r#"[{"requestId":"req_ord","timestamp":1790783284143,"modelState":{"value":0},"modelTotals":[{"model":"gpt-5.5","inputTokens":100,"outputTokens":20}]}]"#,
+            )],
+        );
+        let scan_with = |prior: Option<ScanOutcome>, now_ms| {
+            let state = prior
+                .map(|o| StoredScanState {
+                    parse_context: o.parse_context,
+                    cursor: o.cursor,
+                })
+                .unwrap_or_default();
+            scan(&target_for(&path), &state, &ScanLimits::default(), now_ms).unwrap()
+        };
+
+        let first = scan_with(None, 1_800_000_000_000);
+        assert_eq!(first.events.len(), 1);
+        assert_eq!(first.events[0].occurred_at_ms, 1_790_783_284_143);
+
+        // Adding a second model segment changes turn usage and moves placement forward.
+        {
+            let mut file = std::fs::OpenOptions::new()
+                .append(true)
+                .open(&path)
+                .unwrap();
+            writeln!(
+                file,
+                "{}",
+                serde_json::json!({
+                    "kind":1,
+                    "k":["requests",0,"modelTotals"],
+                    "v":[
+                        {"model":"gpt-5.5","inputTokens":100,"outputTokens":20},
+                        {"model":"claude-opus-4.8","inputTokens":50,"outputTokens":10}
+                    ]
+                })
+            )
+            .unwrap();
+        }
+        let second = scan_with(Some(first), 1_800_000_000_010);
+        assert_eq!(second.events.len(), 2);
+        assert!(second
+            .events
+            .iter()
+            .all(|e| e.occurred_at_ms == 1_800_000_000_010));
+
+        // Reordering identical modelTotals entries must not count as changed usage.
+        {
+            let mut file = std::fs::OpenOptions::new()
+                .append(true)
+                .open(&path)
+                .unwrap();
+            writeln!(
+                file,
+                "{}",
+                serde_json::json!({
+                    "kind":1,
+                    "k":["requests",0,"modelTotals"],
+                    "v":[
+                        {"model":"claude-opus-4.8","inputTokens":50,"outputTokens":10},
+                        {"model":"gpt-5.5","inputTokens":100,"outputTokens":20}
+                    ]
+                })
+            )
+            .unwrap();
+        }
+        let third = scan_with(Some(second), 1_800_000_000_030);
+        assert_eq!(third.events.len(), 2);
+        assert!(third
+            .events
+            .iter()
+            .all(|e| e.occurred_at_ms == 1_800_000_000_010));
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn pending_with_completed_at_preserves_source_completion() {
+        let path = temp_log(
+            "pending-with-completed-at",
+            &[header(
+                r#"[{"requestId":"req_mixed","timestamp":1790783284143,"modelState":{"value":0,"completedAt":1790783862030},"completionTokens":20}]"#,
+            )],
+        );
+        let outcome = run(&path);
+        assert_eq!(outcome.events.len(), 1);
+        assert_eq!(outcome.events[0].lifecycle, Lifecycle::Partial);
+        assert_eq!(outcome.events[0].time_basis, TimeBasis::SourceCompletion);
+        assert_eq!(outcome.events[0].occurred_at_ms, 1_790_783_862_030);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn pending_round_only_without_tokens_keeps_source_start() {
+        let path = temp_log(
+            "pending-round-only",
+            &[header(
+                r#"[{"requestId":"req_round","timestamp":1790783284143,"modelState":{"value":0},"result":{"metadata":{"toolCallRounds":[{"id":"r1","timestamp":1790786862030}]}}}]"#,
+            )],
+        );
+        let outcome = run(&path);
+        let obs = outcome
+            .events
+            .iter()
+            .find(|e| e.record_kind == RecordKind::UsageObservation)
+            .unwrap();
+        let round = outcome
+            .events
+            .iter()
+            .find(|e| e.record_kind == RecordKind::ModelCall)
+            .unwrap();
+        assert_eq!(obs.time_basis, TimeBasis::SourceStart);
+        assert_eq!(obs.occurred_at_ms, 1_790_783_284_143);
+        assert_eq!(round.time_basis, TimeBasis::SourceStart);
+        assert_eq!(round.occurred_at_ms, 1_790_786_862_030);
+        let _ = std::fs::remove_file(&path);
     }
 }

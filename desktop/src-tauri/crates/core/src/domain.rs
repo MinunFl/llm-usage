@@ -193,6 +193,7 @@ pub enum TimeBasis {
     SourceCompletion,
     SourceStart,
     ObservedAt,
+    LiveObservation,
     IntervalStart,
     BoundedInterval,
     /// Native timezone/time configuration has not been verified.
@@ -205,6 +206,7 @@ impl TimeBasis {
             TimeBasis::SourceCompletion => "source_completion",
             TimeBasis::SourceStart => "source_start",
             TimeBasis::ObservedAt => "observed_at",
+            TimeBasis::LiveObservation => "live_observation",
             TimeBasis::IntervalStart => "interval_start",
             TimeBasis::BoundedInterval => "bounded_interval",
             TimeBasis::Uncertain => "uncertain",
@@ -216,6 +218,7 @@ impl TimeBasis {
             "source_completion" => Ok(TimeBasis::SourceCompletion),
             "source_start" => Ok(TimeBasis::SourceStart),
             "observed_at" => Ok(TimeBasis::ObservedAt),
+            "live_observation" => Ok(TimeBasis::LiveObservation),
             "interval_start" => Ok(TimeBasis::IntervalStart),
             "bounded_interval" => Ok(TimeBasis::BoundedInterval),
             "uncertain" => Ok(TimeBasis::Uncertain),
@@ -224,6 +227,17 @@ impl TimeBasis {
             ))),
         }
     }
+}
+
+pub(crate) fn source_time_ms(time: &str) -> Option<i64> {
+    time.parse::<i64>()
+        .ok()
+        .or_else(|| {
+            time.parse::<jiff::Timestamp>()
+                .ok()
+                .map(|ts| ts.as_millisecond())
+        })
+        .filter(|ms| *ms >= MIN_PLAUSIBLE_MS)
 }
 
 /// Version selection follows architecture.md compatibility rules:
@@ -577,10 +591,31 @@ pub struct EventInput {
 }
 
 impl EventInput {
+    pub(crate) fn place_live_usage(&mut self, latest_ms: i64) {
+        if latest_ms < self.occurred_at_ms {
+            return;
+        }
+        self.source_time
+            .get_or_insert_with(|| self.occurred_at_ms.to_string());
+        self.occurred_at_ms = latest_ms;
+        self.time_basis = TimeBasis::LiveObservation;
+    }
+
     /// Before storage, validate bounded nonnegative tokens and plausible millisecond timestamps.
     pub fn validate(&self) -> Result<(), CoreError> {
         self.usage.validate()?;
         self.quality.validate(&self.usage)?;
+        if self.time_basis == TimeBasis::LiveObservation
+            && self
+                .source_time
+                .as_deref()
+                .and_then(source_time_ms)
+                .is_none_or(|native| native > self.occurred_at_ms)
+        {
+            return Err(CoreError::Validation(
+                "invalid live usage source time".into(),
+            ));
+        }
         if !matches!(
             self.record_kind,
             RecordKind::ModelCall | RecordKind::TransportAttempt | RecordKind::UsageObservation
@@ -624,5 +659,165 @@ impl EventInput {
             ));
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_event(occurred_at_ms: i64) -> EventInput {
+        EventInput {
+            source_instance_id: "inst-1".into(),
+            source_record_key: "key-1".into(),
+            record_kind: RecordKind::UsageObservation,
+            schema_version: "1".into(),
+            parser_version: "1".into(),
+            parse_basis: None,
+            origin_call_id: None,
+            attempt_id: None,
+            session_id: Some("sess-1".into()),
+            parent_session_id: None,
+            host_application: None,
+            agent: "agent-a".into(),
+            call_category: CallCategory::Primary,
+            occurred_at_ms,
+            observed_at_ms: Some(occurred_at_ms + 1_000),
+            source_time: None,
+            time_basis: TimeBasis::SourceStart,
+            interval_start_ms: None,
+            interval_end_ms: None,
+            provider_id: Some("prov".into()),
+            model_raw: Some("model-a".into()),
+            model_canonical: None,
+            model_attribution: ModelAttribution::RequestField,
+            usage: TokenUsage {
+                output_total: Some(10),
+                ..TokenUsage::default()
+            },
+            quality: TokenQuality {
+                output_total: FieldQuality::Reported,
+                ..TokenQuality::default()
+            },
+            lifecycle: Lifecycle::Partial,
+            source_revision: Some(1),
+            error_status: None,
+            duration_ms: None,
+            ttft_ms: None,
+            attribution_status: AttributionStatus::Verified,
+            exclusion_reason: None,
+            cost: None,
+        }
+    }
+
+    #[test]
+    fn time_basis_live_observation_round_trips() {
+        assert_eq!(TimeBasis::LiveObservation.as_str(), "live_observation");
+        assert_eq!(
+            TimeBasis::parse("live_observation").unwrap(),
+            TimeBasis::LiveObservation
+        );
+        let json = serde_json::to_string(&TimeBasis::LiveObservation).unwrap();
+        assert_eq!(json, "\"live_observation\"");
+        let parsed: TimeBasis = serde_json::from_str(&json).unwrap();
+        assert_eq!(parsed, TimeBasis::LiveObservation);
+    }
+
+    #[test]
+    fn source_time_ms_accepts_epoch_and_rfc3339_and_rejects_implausible() {
+        assert_eq!(source_time_ms("1790783284143"), Some(1_790_783_284_143));
+        assert_eq!(
+            source_time_ms("2026-12-01T23:55:00Z"),
+            Some(
+                "2026-12-01T23:55:00Z"
+                    .parse::<jiff::Timestamp>()
+                    .unwrap()
+                    .as_millisecond()
+            )
+        );
+        // Reject seconds-scale or pre-2000 timestamps and malformed strings.
+        assert_eq!(source_time_ms("1790783284"), None);
+        assert_eq!(source_time_ms(&(MIN_PLAUSIBLE_MS - 1).to_string()), None);
+        assert_eq!(source_time_ms("1999-12-31T23:59:59Z"), None);
+        assert_eq!(source_time_ms(""), None);
+        assert_eq!(source_time_ms("not-a-timestamp"), None);
+    }
+
+    #[test]
+    fn place_live_usage_preserves_original_source_time_and_moves_monotonically() {
+        let t0 = 1_790_783_284_143;
+        let t1 = t0 + 60_000;
+        let t2 = t0 + 120_000;
+        let mut event = sample_event(t0);
+
+        // Earlier timestamps are ignored so placement never moves before the native source time.
+        event.place_live_usage(t0 - 1);
+        assert_eq!(event.occurred_at_ms, t0);
+        assert_eq!(event.time_basis, TimeBasis::SourceStart);
+        assert_eq!(event.source_time, None);
+
+        // Same-millisecond placement still marks live_observation and records the source time.
+        event.place_live_usage(t0);
+        assert_eq!(event.occurred_at_ms, t0);
+        assert_eq!(event.time_basis, TimeBasis::LiveObservation);
+        assert_eq!(event.source_time.as_deref(), Some("1790783284143"));
+
+        // Repeated forward moves keep the original source_time intact.
+        event.place_live_usage(t1);
+        assert_eq!(event.occurred_at_ms, t1);
+        assert_eq!(event.source_time.as_deref(), Some("1790783284143"));
+        event.place_live_usage(t2);
+        assert_eq!(event.occurred_at_ms, t2);
+        assert_eq!(event.source_time.as_deref(), Some("1790783284143"));
+
+        // Backward moves after advancing are ignored.
+        event.place_live_usage(t1);
+        assert_eq!(event.occurred_at_ms, t2);
+        assert_eq!(event.source_time.as_deref(), Some("1790783284143"));
+        event.validate().unwrap();
+    }
+
+    #[test]
+    fn validate_enforces_live_observation_source_time_bounds() {
+        let t0 = 1_790_783_284_143;
+        let t1 = t0 + 60_000;
+
+        let mut missing = sample_event(t1);
+        missing.time_basis = TimeBasis::LiveObservation;
+        missing.source_time = None;
+        assert!(missing.validate().is_err());
+
+        let mut invalid = missing.clone();
+        invalid.source_time = Some("not-a-time".into());
+        assert!(invalid.validate().is_err());
+
+        let mut implausible = missing.clone();
+        implausible.source_time = Some("1000".into());
+        assert!(implausible.validate().is_err());
+
+        let mut future_source = missing.clone();
+        future_source.source_time = Some((t1 + 1).to_string());
+        assert!(future_source.validate().is_err());
+
+        let mut same = missing.clone();
+        same.source_time = Some(t1.to_string());
+        assert!(same.validate().is_ok());
+
+        let mut rfc3339 = sample_event(
+            "2026-12-02T00:05:00Z"
+                .parse::<jiff::Timestamp>()
+                .unwrap()
+                .as_millisecond(),
+        );
+        rfc3339.time_basis = TimeBasis::LiveObservation;
+        rfc3339.source_time = Some("2026-12-01T23:55:00Z".into());
+        assert!(rfc3339.validate().is_ok());
+
+        // Excluded replacement tombstones preserve LiveObservation with Corrected lifecycle.
+        let mut tombstone = same;
+        tombstone.lifecycle = Lifecycle::Corrected;
+        tombstone.attribution_status = AttributionStatus::Excluded;
+        tombstone.exclusion_reason = Some("replaced by complete Copilot session snapshot".into());
+        assert!(tombstone.validate().is_ok());
     }
 }

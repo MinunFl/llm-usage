@@ -161,7 +161,9 @@ pub(crate) fn select(
         return Ok(());
     }
     let native = {
-        let mut stmt = tx.prepare("SELECT e.event_id,e.session_id,e.occurred_at_ms,s.origin_host_id,s.user_id
+        let mut stmt = tx.prepare("SELECT e.event_id,e.session_id,e.occurred_at_ms,s.origin_host_id,s.user_id,
+              CASE WHEN e.time_basis='live_observation' THEN e.source_time END,
+              e.source_instance_id
             FROM usage_events e JOIN source_instances s ON s.instance_id=e.source_instance_id
             WHERE e.agent='vscode-copilot-chat' AND e.parser_version LIKE 'vscode-copilot-chat-session-log-%'
               AND e.attribution_status='verified' AND e.session_id IS NOT NULL")?;
@@ -173,20 +175,26 @@ pub(crate) fn select(
                     r.get::<_, i64>(2)?,
                     r.get::<_, String>(3)?,
                     r.get::<_, String>(4)?,
+                    r.get::<_, Option<String>>(5)?,
+                    r.get::<_, String>(6)?,
                 ))
             })?
             .collect::<Result<Vec<_>, _>>()?;
         rows
     };
-    for (id, session, ms, host, user) in native {
+    for (id, session, ms, host, user, source_time, instance) in native {
         let day = calendar.local_day_of(ms)?;
+        let start = source_time
+            .as_deref()
+            .and_then(crate::domain::source_time_ms)
+            .unwrap_or(ms);
         let selected = scopes.iter().any(|(h, u, s, d, tz)| {
             h == &host
                 && u == &user
                 && s == &session
                 && Calendar::new(tz)
-                    .and_then(|c| c.local_day_of(ms))
-                    .is_ok_and(|date| date.to_string() == *d)
+                    .and_then(|c| Ok((c.local_day_of(start)?, c.local_day_of(ms)?)))
+                    .is_ok_and(|(first, last)| first.to_string() <= *d && *d <= last.to_string())
         });
         if selected {
             // Preserve sealed partitions; their historical contributions are fixed.
@@ -200,6 +208,7 @@ pub(crate) fn select(
             if sealed {
                 continue;
             }
+            crate::ingest::invalidate_source_periods(tx, calendar, day, &instance)?;
             tx.execute("UPDATE usage_events SET attribution_status='excluded',exclusion_reason='copilot_otel_session_authority' WHERE event_id=?1",[id])?;
             affected.insert(day);
         }

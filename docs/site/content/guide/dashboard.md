@@ -40,6 +40,12 @@ Unknown means that the source did not provide a verified value. It is not zero. 
 totals can be lower bounds when other fields are missing. Read coverage notes and known
 record counts alongside the amounts; a healthy source can still have incomplete fields.
 
+Overview and Trends keep verified usage at its recorded call time even while a task
+is running. Known usage without a finer timestamp can temporarily follow that task's
+latest observation. Details show **Provisional** and provide the source timestamp.
+Normal source timestamps apply when the task closes. A task that has yet to write
+usable fields has no measured token usage to display.
+
 Verified Zed model usage and calls confirmed by the local log are counted in the
 hour or day containing the interval end. Details show the original time bounds.
 The call count covers requests with matching log evidence and can be lower than

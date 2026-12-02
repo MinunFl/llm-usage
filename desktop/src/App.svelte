@@ -713,10 +713,11 @@
       const r = await api.refreshStatus();
       refresh = r;
       const aliasChanged = r.model_alias_revision !== undefined && summary?.model_alias_revision !== r.model_alias_revision;
+      const usageChanged = r.data_revision !== undefined
+        && (summary?.data_revision !== r.data_revision || todaySummary?.data_revision !== r.data_revision);
       if (pendingManualFinish !== null && (r.running || r.last_finished_ms !== pendingManualFinish)) {
         pendingManualFinish = null;
       }
-      if (aliasChanged && ready) await loadSummary();
       if (
         !r.running &&
         r.last_finished_ms > 0 &&
@@ -724,6 +725,8 @@
       ) {
         lastFinishedMs = r.last_finished_ms;
         if (ready) await Promise.all([loadSummary(), loadSources(), checkTelemetry(true)]);
+      } else if (ready && (aliasChanged || usageChanged)) {
+        await loadSummary();
       }
     } catch {
       /* Retry a failed poll on the next interval. */

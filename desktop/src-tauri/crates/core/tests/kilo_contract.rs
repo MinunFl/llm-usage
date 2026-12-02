@@ -163,7 +163,7 @@ fn contract_family_fixture_full_pipeline_matches_expectations() {
     assert_eq!(category, "sub_agent");
     assert_eq!(parent.as_deref(), Some("anon-1"));
 
-    // Unfinished messages lack source_total and use partial lifecycle/source_start time.
+    // The unfinished message retains its provisional update time with source_total unknown.
     let (source_total, lifecycle, time_basis): (Option<i64>, String, String) = conn
         .query_row(
             "SELECT source_total, lifecycle, time_basis FROM usage_events \
@@ -174,7 +174,7 @@ fn contract_family_fixture_full_pipeline_matches_expectations() {
         .unwrap();
     assert_eq!(source_total, None, "missing_total_msgs=1：缺 total 不补零");
     assert_eq!(lifecycle, "partial", "无 finish/error 的未完成消息");
-    assert_eq!(time_basis, "source_start", "无 completed 退 created");
+    assert_eq!(time_basis, "live_observation");
     let partial_count: i64 = conn
         .query_row(
             "SELECT COUNT(*) FROM usage_events WHERE lifecycle = 'partial'",

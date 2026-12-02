@@ -83,6 +83,7 @@ pub fn enforce_retention(
          ON CONFLICT(key) DO UPDATE SET value = CAST(MAX(CAST(value AS INTEGER), CAST(excluded.value AS INTEGER)) AS TEXT), updated_at_ms = excluded.updated_at_ms",
         params![cutoff_ms.to_string(), now_ms],
     )?;
+    remember_archived_live_usage(&tx, cutoff_ms, now_ms)?;
 
     // 1. Find expired local days with details.
     let mut expired_days: BTreeSet<Date> = BTreeSet::new();
@@ -204,6 +205,54 @@ pub fn enforce_retention(
         deleted_quota_rows,
         data_revision: next_revision,
     })
+}
+
+pub(crate) fn archived_live_usage_key(agent: &str, record_kind: &str, key: &str) -> Option<String> {
+    let key = match (agent, record_kind) {
+        ("kilo-code", "model_call") => key.strip_prefix("kilo:msg:").map(|_| key)?,
+        ("vscode-copilot-chat", "usage_observation") => {
+            key.strip_prefix("vscode-chat:")?;
+            key.split_once("#model:")
+                .map_or(key, |(request, _)| request)
+        }
+        _ => return None,
+    };
+    Some(format!("archived-live:{key}"))
+}
+
+/// Keep the identity of unresolved usage once its last observation is sealed.
+/// A later full snapshot would overlap the sealed usage for the same request.
+pub(crate) fn remember_archived_live_usage(
+    tx: &rusqlite::Transaction<'_>,
+    cutoff_ms: i64,
+    now_ms: i64,
+) -> Result<(), CoreError> {
+    let mut stmt = tx.prepare(
+        "SELECT source_instance_id, agent, record_kind, source_record_key FROM usage_events
+         WHERE attribution_status='verified' AND lifecycle='partial'
+         AND (time_basis='live_observation' OR quality_bucket!='unknown')
+         AND occurred_at_ms < ?1",
+    )?;
+    let rows = stmt.query_map([cutoff_ms], |row| {
+        Ok((
+            row.get::<_, String>(0)?,
+            row.get::<_, String>(1)?,
+            row.get::<_, String>(2)?,
+            row.get::<_, String>(3)?,
+        ))
+    })?;
+    for row in rows {
+        crate::adapters::run_policy::check()?;
+        let (instance, agent, kind, key) = row?;
+        if let Some(scope) = archived_live_usage_key(&agent, &kind, &key) {
+            tx.execute(
+                "INSERT INTO ingestion_checkpoints(instance_id,scope_key,updated_at_ms) VALUES (?1,?2,?3)
+                 ON CONFLICT(instance_id,scope_key) DO NOTHING",
+                params![instance,scope,now_ms],
+            )?;
+        }
+    }
+    Ok(())
 }
 
 pub(crate) fn hard_retention_floor(conn: &rusqlite::Connection) -> Result<Option<i64>, CoreError> {

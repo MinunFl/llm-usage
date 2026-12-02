@@ -152,7 +152,12 @@
         <tbody>
           {#each rows as r (r.event_id)}
             <tr>
-              <td class="time">{r.interval_start_ms == null ? '' : `${fmtTime(r.interval_start_ms)} – `}{fmtTime(r.occurred_at_ms)}</td>
+              <td class="time">
+                {r.interval_start_ms == null ? '' : `${fmtTime(r.interval_start_ms)} – `}{fmtTime(r.occurred_at_ms)}
+                {#if r.live_source_ms != null}
+                  <small title={t('details.liveSourceTime', {time: fmtTime(r.live_source_ms)})}>{t('details.live')}</small>
+                {/if}
+              </td>
               <td>{r.agent}</td>
               <td title={r.model ?? ''}>{(r.display_model !== undefined ? r.display_model : modelDisplayName(r.model, r.agent)) ?? t('common.unknown')}</td>
               <td>{r.category ?? t('common.unknown')}</td>
@@ -290,6 +295,10 @@
   }
   .time {
     font-variant-numeric: tabular-nums;
+  }
+  .time small {
+    margin-inline-start: 4px;
+    color: var(--text-secondary);
   }
   .session {
     max-width: 140px;

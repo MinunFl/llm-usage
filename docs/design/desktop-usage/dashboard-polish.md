@@ -153,6 +153,38 @@ repeated after every series.
 
 ## Queries and selection
 
+Overview and Trends retain verified call or usage-fragment times even when a session is
+open. Codex response records, OpenCode `step-finish` and verified local LLM spans can
+contribute before the surrounding task ends. Later activity leaves those points intact.
+File timestamps, request start, a round's timestamp and update time each have their own
+meaning. A start or update can anchor a provisional contribution without proving when
+individual tokens were consumed.
+
+Known usage without a finer time stays at the latest observation for its own task.
+Kilo uses the incomplete message's update time. VS Code Copilot uses the request and
+identified round timestamps, and the time of collection when a fresh change to existing
+token counters has no newer round timestamp. Its round call times stay fixed. DeepSeek
+Harness documentation-format logs already update a single attempt at observation time.
+Zed local telemetry relative offsets lack the absolute flush anchors needed to split
+validated thread usage. Keep its original interval attribution.
+
+Known timed amounts and a provisional contribution must represent disjoint usage. An
+untimed snapshot is exclusive to its scope, or can contribute a residual only after
+proving that it includes the timed amounts once with matching ownership, interval, units
+and field coverage. Validate the difference independently per field and keep resets,
+compaction, malformed data and missing fields out of residual arithmetic. Codex
+`token_count` and other reconciliation echoes do not establish such a residual.
+
+Each task replaces its own contribution in the transaction that saves its checkpoint.
+The selected range and filters apply to its current point. Unchanged snapshots do not
+move, and requests with no token evidence contribute no measured tokens. Closing a task
+replaces its provisional contribution with the ordinary native records under the same keys.
+Details identify the temporary placement and show its source time. The dashboard refreshes
+when a source publishes a new data revision, including during a longer collection round.
+Temporary records can show current API references. Occurrence-time estimates use settled
+records. If retention seals a provisional contribution before completion, preserve the last
+observation in that period and hold later overlapping snapshots with a diagnostic.
+
 Measure real-database-copy timing, SQL query plans and call counts before optimization.
 Weekday distribution reuses daily summaries restricted by date/user filters, without
 reading raw messages. Archives unassignable to days retain unknown coverage. Avoid

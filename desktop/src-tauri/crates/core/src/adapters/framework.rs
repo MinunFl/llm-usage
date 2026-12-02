@@ -472,7 +472,8 @@ pub fn upsert_source_instance(
         tx.execute(
             "DELETE FROM ingestion_checkpoints WHERE instance_id=?1
              AND scope_key NOT LIKE 'codex-carry-candidate:%'
-             AND scope_key NOT LIKE 'codex-carry-provenance:%'",
+             AND scope_key NOT LIKE 'codex-carry-provenance:%'
+             AND scope_key NOT LIKE 'archived-live:%'",
             [&input.instance_id],
         )?;
         tx.execute(

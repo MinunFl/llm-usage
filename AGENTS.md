@@ -261,6 +261,10 @@ For status notices, model cost details, trend layout or selection queries, read 
 [dashboard interaction specification](docs/design/desktop-usage/dashboard-polish.md).
 Display known token bounds when complete totals are missing; never add overlapping totals and buckets.
 Keep coverage in metric tooltips and carry the same components through summary/hourly/grouped queries.
+For unfinished-task usage, follow the [temporary placement rules](docs/design/desktop-usage/dashboard-polish.md#queries-and-selection).
+Keep verified occurrence times for individual calls or fragments. Place only known, unallocated and
+nonoverlapping usage at its own task's latest observation, and settle under stable keys. Regress
+concurrent tasks, unchanged reads, reopen, completion/cancellation and archive overlap.
 For daily query performance
 or derived caches, read [query acceleration](docs/design/desktop-usage/query-acceleration.md). Verify old
 writer invalidation, rollback, unknown values, DST, overflow and identity cleanup after retention/clearing.

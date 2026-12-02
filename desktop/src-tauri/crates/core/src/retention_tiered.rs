@@ -183,6 +183,7 @@ pub fn enforce_tiered_retention_controlled(
     {
         let cutoff_day = calendar.retention_cutoff_day(today, policy.events_days)?;
         let (cutoff_ms, _) = calendar.day_range_ms(cutoff_day)?;
+        crate::retention::remember_archived_live_usage(&tx, cutoff_ms, now_ms)?;
         tx.execute(
             "INSERT INTO settings (key, value, schema_version, updated_at_ms)
              VALUES ('detail_retention_floor_ms', ?1, 1, ?2)

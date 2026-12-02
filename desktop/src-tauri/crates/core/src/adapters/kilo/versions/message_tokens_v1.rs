@@ -435,6 +435,12 @@ pub fn scan(
                     let mapped = map_kilo(&usage);
                     event.usage = mapped.usage;
                     event.quality = mapped.quality;
+                    if event.lifecycle == Lifecycle::Partial
+                        && event.time_basis == TimeBasis::SourceStart
+                        && event.usage != crate::domain::TokenUsage::default()
+                    {
+                        event.place_live_usage(row.time_updated);
+                    }
                     for contradiction in &mapped.diagnostics {
                         record_errors.insert(row.id.clone());
                         diagnostics.push(diag(
