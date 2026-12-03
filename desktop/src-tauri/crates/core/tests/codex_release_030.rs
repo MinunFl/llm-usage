@@ -4,6 +4,60 @@ use common::*;
 use llm_usage_core::adapters::codex::CodexAdapter;
 use llm_usage_core::adapters::framework::{DetectOutcome, SourceAdapter};
 use llm_usage_core::domain::VersionBasis;
+use serde_json::json;
+
+#[test]
+fn legacy_fork_uses_its_inherited_snapshot_only_as_a_baseline() {
+    let usage = |input, output| {
+        json!({"input_tokens":input,"cached_input_tokens":0,"cache_write_input_tokens":0,
+            "output_tokens":output,"reasoning_output_tokens":0,"total_tokens":input + output})
+    };
+    let count = |timestamp, total, last| {
+        json!({"timestamp":timestamp,"type":"event_msg","payload":{"type":"token_count",
+            "info":{"total_token_usage":total,"last_token_usage":last}}})
+    };
+    let header_time = "2026-08-20T10:07:15.708Z";
+    let rows = [
+        json!({"timestamp":header_time,"type":"session_meta","payload":{"id":"child",
+            "timestamp":header_time,"cli_version":"0.148.0-alpha.15","forked_from_id":"parent"}}),
+        json!({"timestamp":header_time,"type":"event_msg",
+            "payload":{"type":"task_started","started_at":1787217153_i64}}),
+        count(header_time, usage(80, 20), usage(80, 20)),
+    ];
+    let jsonl = |rows: &[serde_json::Value]| {
+        rows.iter()
+            .map(|row| format!("{row}\n"))
+            .collect::<String>()
+    };
+    let dir = TempDir::new("codex-legacy-fork");
+    let name = "rollout-legacy-fork.jsonl";
+    let mut bytes = jsonl(&rows);
+    let root = codex_root_with_file(&dir, name, bytes.as_bytes());
+    let (_db, storage) = temp_storage("codex-legacy-fork");
+    run_codex(&storage, &root, 1_800_000_000_000);
+    let inherited_calls: i64 = storage
+        .conn()
+        .query_row("SELECT COUNT(*) FROM usage_events", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(inherited_calls, 0);
+
+    let live_time = "2026-08-20T10:07:32.300Z";
+    let live_rows = [
+        json!({"timestamp":live_time,"type":"event_msg",
+            "payload":{"type":"task_started","started_at":1787220452_i64}}),
+        count(live_time, usage(100, 30), usage(20, 10)),
+        count(live_time, usage(100, 30), usage(20, 10)),
+    ];
+    bytes.push_str(&jsonl(&live_rows));
+    std::fs::write(root.join("sessions/2026/09/24").join(name), &bytes).unwrap();
+    let reports = run_codex(&storage, &root, 1_800_000_000_001);
+    assert_eq!(reports[0].reconciliations[0].verdict, "matched");
+    let totals = summary_of_event_days(&storage).totals;
+    assert_eq!(totals.call_count, 1);
+    assert_eq!(totals.total_tokens_known, Some(30));
+    run_codex(&storage, &root, 1_800_000_000_002);
+    assert_eq!(summary_of_event_days(&storage).totals, totals);
+}
 
 #[test]
 fn checked_native_versions_select_their_format_and_preserve_usage_on_repeat() {

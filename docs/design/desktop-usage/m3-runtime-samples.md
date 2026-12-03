@@ -55,6 +55,20 @@ data subdirectory as the base. MIMOCODE_DB accepts absolute/relative database pa
 :memory: has no disk file. Unknown/mixed versions continue per-record latest_fallback;
 one 0.1.15 sample does not verify all history.
 
+## DSH native format v0
+
+The Windows sample uses a version-0 header in `session.jsonl.zstd`.
+The 0.1.0-rc.6 session codec defines packed reasoning, text and tool-call chunk rows.
+The collector checks their sequence ranges and skips their content. The header's
+`seedLength` marks inherited events. A later resume marker leaves that boundary intact.
+
+The token meter defines `inputTokens` as uncached input and includes reasoning in output.
+The collector uses durable `assistant/message` settlements and their per-message model
+fields. Stream copies and title-request markers add no usage. The Windows sample yielded
+10 calls and 562,011 derived tokens, with zero additional events on repeat.
+[Session codec](https://www.npmjs.com/package/@deepseek-ai/dsh-session/v/0.1.0-rc.6)
+[Token meter](https://www.npmjs.com/package/@deepseek-ai/dsh-token-meter/v/0.1.0-rc.6)
+
 ## DSH 0.2.0-rc.2
 
 The actual distribution is the [official npm package](https://www.npmjs.com/package/@deepseek-ai/dsh).

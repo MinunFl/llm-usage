@@ -1,5 +1,5 @@
-//! DSH detection distinguishes native rc.2 v4 headers from legacy documented JSONL.
-//! Native generated/zstd files use bounded v4 detection; reject other explicit formats.
+//! DSH detection distinguishes native v0/v4 headers from legacy documented JSONL.
+//! Native generated/zstd files use bounded header detection.
 //! Six legacy event kinds use session-log-doc-1, without establishing native product version.
 //! Empty files are Pending; bad JSON/unknown first-row kinds retain format diagnostics.
 

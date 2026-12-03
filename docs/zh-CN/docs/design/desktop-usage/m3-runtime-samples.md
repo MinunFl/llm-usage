@@ -43,6 +43,19 @@ MIMOCODE_HOME 必须非空绝对路径，优先于 XDG；其 data 为基础目�
 MIMOCODE_DB 可为绝对/相对数据库路径，`:memory:` 没有保存到磁盘的文件。
 未知或混合版本继续逐记录 latest_fallback，不能据一次 0.1.15 样本认定全部历史均属已核验版本。
 
+## DSH 原生格式 v0
+
+Windows 样本的 `session.jsonl.zstd` 使用 v0 文件头。0.1.0-rc.6 的会话编码器会将
+相邻的推理、文本及工具调用片段合为一行。采集器检查序号范围后跳过片段内容。
+文件头的 `seedLength` 标明继承范围，后续续会话标记沿用这一范围。
+
+token-meter 将 `inputTokens` 定义为未缓存输入，输出包含推理用量。
+采集器读取持久化的 `assistant/message` 结算记录及各条记录自身的模型字段。
+流式副本和标题请求标记不增加用量。Windows 样本读出 10 次调用和 562,011 个派生
+token，重复扫描新增 0 条。
+[会话编码器](https://www.npmjs.com/package/@deepseek-ai/dsh-session/v/0.1.0-rc.6)
+[用量计数器](https://www.npmjs.com/package/@deepseek-ai/dsh-token-meter/v/0.1.0-rc.6)
+
 ## DSH 0.2.0-rc.2
 
 实际分发为 [官方 npm 包](https://www.npmjs.com/package/@deepseek-ai/dsh)，安装锁与

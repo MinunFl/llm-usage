@@ -48,6 +48,7 @@ pub const VERIFIED_VERSION_IMPLS: &[(&str, &str)] = &[
     ("0.150.0-alpha.8", "rollout_legacy"),
     ("0.149.0-alpha.4", "rollout_legacy"),
     ("0.148.0-alpha.21", "rollout_legacy"),
+    ("0.148.0-alpha.15", "rollout_legacy"),
     // M2-A native samples: reading/parsing/storage/query expectations for three sessions/49 calls.
     ("0.155.0-alpha.16.3", "rollout_v1"),
     // M2-D version-specific redacted rollout-v*.sanitized.json samples and _expectations.md:

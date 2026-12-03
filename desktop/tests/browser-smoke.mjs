@@ -1010,9 +1010,12 @@ await page.locator('.dialog').getByRole('button', { name: '清理全部数据并
 assert.match(await page.locator('.dialog').getByRole('status').textContent(), /等待当前采集结束/, 'clear-all reports its background phase');
 await page.clock.runFor(700);
 assert.match(await page.locator('.dialog').getByRole('status').textContent(), /正在清理数据/, 'phase text advances from events');
-await page.clock.runFor(1200);
+await page.clock.runFor(450);
+assert.match(await page.locator('.dialog').getByRole('status').textContent(), /正在全量重新采集/, 'clear-all stays busy during recollection');
+await page.clock.runFor(750);
 assert.equal(await page.locator('.dialog').count(), 0, 'dialog closes when the background job finishes');
 assert.match(await page.locator('.ok').filter({ hasText: '已清理' }).first().textContent(), /已清理：/, 'cleared counts are summarized');
+assert.match(await page.locator('.ok').filter({ hasText: '已清理' }).first().textContent(), /全部重新采集完成/, 'only the finished job reports completion');
 await page.getByRole('navigation').first().getByRole('button',{name:'总览',exact:true}).click();
 await page.setViewportSize({width:760,height:1000});
 await page.evaluate(()=>{window.singleChartPeriod=true;});

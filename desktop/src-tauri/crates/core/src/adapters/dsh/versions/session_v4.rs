@@ -1,5 +1,6 @@
 //! Actual npm rc.2 persistence/LLM/token-meter codecs; see m3-runtime-samples.md.
 //! Only a complete bounded snapshot commits. Native settlement copies are folded once.
+use super::session_v0;
 use crate::{
     adapters::{framework::*, usage_map::finish},
     domain::*,
@@ -20,7 +21,7 @@ pub(crate) const METADATA_RULES_VERSION: u64 = 1;
 pub const MAX_FILE_BYTES: u64 = 64 * 1024 * 1024;
 const MAX_LINE_BYTES: usize = 4 * 1024 * 1024;
 const MAX_LINES: usize = 50_000;
-const MAX_SAFE_INTEGER: i64 = 9_007_199_254_740_991;
+pub(super) const MAX_SAFE_INTEGER: i64 = 9_007_199_254_740_991;
 // Exact vocabulary from the installed @deepseek-ai/dsh-session generated catalog.
 const TYPES: &[&str] = &[
     "action-cards/decision",
@@ -108,15 +109,15 @@ pub fn generation(path: &Path) -> Option<u64> {
 pub fn is_native_path(path: &Path) -> bool {
     generation(path).is_some() || path.extension().is_some_and(|x| x == "zstd")
 }
-fn number(value: &Value) -> Option<i64> {
+pub(super) fn number(value: &Value) -> Option<i64> {
     value
         .as_i64()
         .filter(|n| (0..=MAX_SAFE_INTEGER).contains(n))
 }
-fn text(value: &Value) -> Option<&str> {
+pub(super) fn text(value: &Value) -> Option<&str> {
     value.as_str().filter(|s| !s.is_empty() && s.len() <= 1024)
 }
-fn absolute_text(s: &str) -> bool {
+pub(super) fn absolute_text(s: &str) -> bool {
     s.starts_with('/')
         || s.starts_with("\\\\")
         || (s.as_bytes().get(1) == Some(&b':')
@@ -157,13 +158,23 @@ pub(crate) fn header(doc: &Value) -> bool {
             .all(|k| obj.get(*k).is_none_or(|v| v.is_string()))
         && obj.get("origin").is_none_or(|v| v == "subagent")
 }
+pub(crate) fn native_version(doc: &Value) -> Option<u64> {
+    if header(doc) {
+        Some(4)
+    } else if session_v0::header(doc) {
+        Some(0)
+    } else {
+        None
+    }
+}
+
 fn diag(code: &str, line: usize) -> DiagnosticInput {
     DiagnosticInput {
         event_id: None,
         code: code.into(),
         field: None,
         position: Some(format!("line {line}")),
-        message: "DSH v4 validated framing/usage contract; no content retained".into(),
+        message: "DSH native session framing or usage diagnostic".into(),
     }
 }
 fn snapshot_reader(path: &Path, file: impl Read + 'static) -> Result<Box<dyn Read>, &'static str> {
@@ -219,8 +230,13 @@ fn read_bytes(
     Ok(Ok(bytes))
 }
 pub fn detect(path: &Path) -> Result<DetectOutcome, CoreError> {
-    if let Some(found) = generation(path).filter(|v| *v != 4) {
-        return Ok(DetectOutcome::UnsupportedVersion{format:FORMAT.into(),found:Some(found.to_string()),reason:"only the actual rc.2 v4 generation is validated; older migrations and newer formats require evidence".into()});
+    let file_version = generation(path);
+    if let Some(found) = file_version.filter(|&v| !matches!(v, 0 | 4)) {
+        return Ok(DetectOutcome::UnsupportedVersion {
+            format: FORMAT.into(),
+            found: Some(found.to_string()),
+            reason: "only native v0 and v4 session generations are validated".into(),
+        });
     }
     let mut reader = match snapshot_reader(path, crate::adapters::run_policy::checked_file(path)?) {
         Ok(reader) => BufReader::new(reader),
@@ -257,26 +273,33 @@ pub fn detect(path: &Path) -> Result<DetectOutcome, CoreError> {
             reason: "DSH header is not JSON".into(),
         });
     };
-    if doc["type"] == "session" && doc["version"].as_u64().is_some_and(|v| v != 4) {
+    if doc["type"] == "session" && doc["version"].as_u64().is_some_and(|v| !matches!(v, 0 | 4)) {
         return Ok(DetectOutcome::UnsupportedVersion {
             format: FORMAT.into(),
             found: doc["version"].as_u64().map(|v| v.to_string()),
             reason: "unvalidated DSH generation".into(),
         });
     }
-    if !header(&doc) {
+    let Some(version) = native_version(&doc)
+        .filter(|version| file_version.is_none_or(|expected| expected == *version))
+    else {
         return Ok(DetectOutcome::UnknownFormat {
-            reason: "DSH v4 header failed its exact contract".into(),
+            reason: "DSH session header does not match its native format".into(),
         });
-    }
+    };
     // A clean EOF after the header is pending. The scanner diagnoses unreadable event frames.
     if matches!(reader.fill_buf(), Ok([])) {
         return Ok(DetectOutcome::Pending);
     }
     crate::adapters::run_policy::check()?;
     Ok(DetectOutcome::Supported {
-        format: FORMAT.into(),
-        format_version: Some("4".into()),
+        format: if version == 0 {
+            session_v0::FORMAT
+        } else {
+            FORMAT
+        }
+        .into(),
+        format_version: Some(version.to_string()),
         basis: VersionBasis::KnownVersion,
     })
 }
@@ -487,7 +510,8 @@ fn sample(row: &Value) -> Option<&Value> {
 }
 fn map_usage(
     value: Option<&Value>,
-    verified_api: bool,
+    inclusive_input: bool,
+    legacy: bool,
 ) -> Option<crate::adapters::usage_map::MappedUsage> {
     let value = value?;
     let obj = value.as_object()?;
@@ -508,7 +532,12 @@ fn map_usage(
     let positive = |v: Option<i64>| v.filter(|v| *v > 0);
     let input = positive(input);
     let output = positive(output);
-    let total_input = if verified_api {
+    let reasoning = if legacy {
+        positive(get("reasoningTokens").flatten()).filter(|r| output.is_some_and(|o| *r <= o))
+    } else {
+        None
+    };
+    let total_input = if inclusive_input {
         input
             .and_then(|i| i.checked_add(read.unwrap_or(0)))
             .and_then(|i| i.checked_add(write.unwrap_or(0)))
@@ -547,7 +576,7 @@ fn map_usage(
             input_cache_write: positive(write),
             input_total: total_input,
             output_total: output,
-            output_reasoning: None,
+            output_reasoning: reasoning,
             total_tokens: total,
             source_total: None,
         },
@@ -557,7 +586,7 @@ fn map_usage(
             input_cache_write: q(positive(write)),
             input_total: d(total_input),
             output_total: q(output),
-            output_reasoning: FieldQuality::Unknown,
+            output_reasoning: q(reasoning),
             total_tokens: d(total),
             source_total: FieldQuality::Unknown,
         },
@@ -623,29 +652,49 @@ pub fn scan(
     }
     out.lines_read = rows.len() as u64;
     let head = &rows[0];
-    if !header(head) || generation(&target.path).is_some_and(|v| v != 4) {
+    let Some(version) = native_version(head)
+        .filter(|version| generation(&target.path).is_none_or(|expected| expected == *version))
+    else {
         return Ok(failed(out, "dsh_header_invalid", 1));
-    }
+    };
+    let legacy = version == 0;
+    let seed_length = head["seedLength"].as_u64().unwrap_or(0);
     let mut inherited = None;
-    for (seq, row) in rows.iter().skip(1).enumerate() {
+    let mut next_seq = 0;
+    for (index, row) in rows.iter().skip(1).enumerate() {
+        let line = index + 2;
+        if legacy {
+            if let Some(count) = session_v0::chunk_count(row, next_seq) {
+                next_seq += count;
+                continue;
+            }
+        }
+        let seq = next_seq;
+        next_seq += 1;
         if !envelope(row, seq) {
-            return Ok(failed(out, "dsh_envelope_invalid", seq + 2));
+            return Ok(failed(out, "dsh_envelope_invalid", line));
         }
         let kind = row["type"].as_str().unwrap();
-        if !TYPES.contains(&kind) {
+        let known_event = if legacy {
+            session_v0::known_event(kind)
+        } else {
+            TYPES.contains(&kind)
+        };
+        if !known_event {
             if row["ignorable"] == true {
                 continue;
             }
-            return Ok(failed(out, "dsh_required_event_unknown", seq + 2));
+            return Ok(failed(out, "dsh_required_event_unknown", line));
         }
-        if !row["data"].is_object() || !current_metadata_shape(kind, &row["data"]) {
-            return Ok(failed(out, "dsh_event_data_invalid", seq + 2));
+        if !row["data"].is_object() || !legacy && !current_metadata_shape(kind, &row["data"]) {
+            return Ok(failed(out, "dsh_event_data_invalid", line));
         }
-        if kind == "session/end-seed" && row["data"]["inherited"] == true {
-            inherited = Some(seq);
+        if !legacy && kind == "session/end-seed" && row["data"]["inherited"] == true {
+            inherited = Some(index);
         }
     }
-    if head["isSeeded"] == true && inherited.is_none()
+    if seed_length > next_seq as u64
+        || head["isSeeded"] == true && inherited.is_none()
         || head["isSeeded"] == false && inherited.is_some()
     {
         return Ok(failed(out, "dsh_inheritance_invalid", 1));
@@ -662,7 +711,7 @@ pub fn scan(
     {
         return Ok(failed(out, "dsh_session_identity_changed", 1));
     }
-    let mut folded: BTreeMap<String, &Value> = BTreeMap::new();
+    let mut folded: BTreeMap<String, (usize, &Value)> = BTreeMap::new();
     let mut turn = None;
     let mut step = None;
     let mut next_turn = 1i64;
@@ -678,6 +727,9 @@ pub fn scan(
             return Ok(failed(out, "dsh_snapshot_budget", seq + 2));
         }
         let kind = row["type"].as_str().unwrap();
+        if legacy && !session_v0::known_event(kind) {
+            continue;
+        }
         let data = &row["data"];
         // Inherited rows establish lifecycle coordinates, but never local usage.
         let coords = || number(&data["turn"]).zip(number(&data["step"]));
@@ -695,7 +747,7 @@ pub fn scan(
             "step/start" => {
                 if coords() == turn.zip(Some(next_step)) && turn.is_some() && step.is_none() {
                     step = Some(next_step);
-                    attempt = seq as i64;
+                    attempt = row["seq"].as_i64().unwrap();
                     true
                 } else {
                     false
@@ -721,7 +773,7 @@ pub fn scan(
             }
             "llm/retry-started" => {
                 if coords() == turn.zip(step) && step.is_some() {
-                    attempt = seq as i64;
+                    attempt = row["seq"].as_i64().unwrap();
                     true
                 } else {
                     false
@@ -735,7 +787,9 @@ pub fn scan(
         if !valid {
             return Ok(failed(out, "dsh_attempt_coordinates_invalid", seq + 2));
         }
-        if inherited.is_some_and(|cut| seq <= cut) {
+        if inherited.is_some_and(|cut| seq <= cut)
+            || legacy && row["seq"].as_u64().is_some_and(|seq| seq < seed_length)
+        {
             continue;
         }
         if kind == "session/title-llm-request"
@@ -752,25 +806,29 @@ pub fn scan(
             && (data["message"]["role"] != "assistant"
                 || data["message"]["source"]["kind"] != "model"
                 || text(&data["message"]["id"]).is_none()
-                || row.get("sourceEventSeqs").is_some())
+                || if legacy {
+                    !session_v0::valid_message(row)
+                } else {
+                    row.get("sourceEventSeqs").is_some()
+                })
         {
             return Ok(failed(out, "dsh_message_ownership_invalid", seq + 2));
         }
         // A settlement without reported usage does not overwrite a prior sample.
         // It still establishes an observed attempt when no sample exists.
         let key = format!(
-            "v4:{}",
+            "v{version}:{}",
             serde_json::to_string(&(session, turn.unwrap(), step.unwrap(), attempt))?
         );
         if sample(row).is_some() || !folded.contains_key(&key) {
-            folded.insert(key, row);
+            folded.insert(key, (seq + 2, row));
         }
     }
     if context.tracked.keys().any(|key| !folded.contains_key(key)) {
         return Ok(failed(out, "dsh_snapshot_regressed", 1));
     }
     let mut tracked = BTreeMap::new();
-    for (key, row) in folded {
+    for (key, (line, row)) in folded {
         crate::adapters::run_policy::check()?;
         if limits
             .jsonl
@@ -793,18 +851,14 @@ pub fn scan(
             && text(&source["provider"]).is_some()
             && response["model"] == source["model"]
             && response["provider"] == source["provider"];
-        let mapped = map_usage(sample(row), verified_api);
+        let mapped = map_usage(sample(row), verified_api || legacy && own_model, legacy);
         if sample(row).is_some() && mapped.is_none() {
-            out.diagnostics.push(diag(
-                "usage_shape_deviation",
-                row["seq"].as_u64().unwrap() as usize + 2,
-            ));
+            out.diagnostics.push(diag("usage_shape_deviation", line));
             out.health = "degraded".into();
         }
         let (usage, quality) = if let Some(mapped) = mapped {
             for issue in mapped.diagnostics {
-                out.diagnostics
-                    .push(diag(issue.code, row["seq"].as_u64().unwrap() as usize + 2));
+                out.diagnostics.push(diag(issue.code, line));
                 out.health = "degraded".into();
             }
             (mapped.usage, mapped.quality)
@@ -815,11 +869,7 @@ pub fn scan(
             .as_i64()
             .filter(|v| (MIN_PLAUSIBLE_MS..=4_102_444_800_000).contains(v))
         else {
-            return Ok(failed(
-                out,
-                "dsh_timestamp_invalid",
-                row["seq"].as_u64().unwrap() as usize + 2,
-            ));
+            return Ok(failed(out, "dsh_timestamp_invalid", line));
         };
         let model = own_model
             .then(|| text(&source["model"]).map(str::to_string))
@@ -831,8 +881,13 @@ pub fn scan(
             source_instance_id: target.instance_id.clone(),
             source_record_key: key.clone(),
             record_kind: RecordKind::ModelCall,
-            schema_version: "dsh-session-v4".into(),
-            parser_version: PARSER_VERSION.into(),
+            schema_version: format!("dsh-session-v{version}"),
+            parser_version: if legacy {
+                session_v0::PARSER_VERSION
+            } else {
+                PARSER_VERSION
+            }
+            .into(),
             parse_basis: Some(VersionBasis::KnownVersion),
             origin_call_id: None,
             attempt_id: Some(key.clone()),

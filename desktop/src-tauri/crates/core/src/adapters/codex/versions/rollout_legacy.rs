@@ -148,6 +148,15 @@ struct LegacyParseContext {
     /// Version selection basis: known_version/latest_fallback.
     #[serde(default)]
     version_basis: Option<VersionBasis>,
+    #[serde(default)]
+    fork_history: Option<ForkHistory>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+struct ForkHistory {
+    owned_turn: bool,
+    saw_owned_turn: bool,
+    inherited_total: Option<i64>,
 }
 
 fn restore_cursor(stored: &StoredScanState, generation: i64, rescan: bool) -> JsonlCursor {
@@ -454,6 +463,12 @@ pub fn scan(
                 context.session_started_ms = json_str(&payload, "timestamp")
                     .and_then(|s| s.parse::<jiff::Timestamp>().ok())
                     .map(|t| t.as_millisecond());
+                // This verified generation rewrites envelope timestamps when copying a fork.
+                if version == Some("0.148.0-alpha.15")
+                    && json_str(&payload, "forked_from_id").is_some_and(|id| !id.is_empty())
+                {
+                    context.fork_history = Some(ForkHistory::default());
+                }
             }
             "turn_context" => {
                 if let Some(model) = json_str(&payload, "model") {
@@ -497,6 +512,17 @@ pub fn scan(
                             continue;
                         };
                         let cur_total = total.total_tokens;
+                        if let Some(fork) = &mut context.fork_history {
+                            if !fork.owned_turn {
+                                if !fork.saw_owned_turn {
+                                    fork.inherited_total = Some(cur_total);
+                                }
+                                context.prev_total = Some(cur_total);
+                                context.prev_last = last.as_ref().map(usage_six);
+                                context.saw_compacted = false;
+                                continue;
+                            }
+                        }
                         let verdict = classify_last(
                             context.prev_total,
                             cur_total,
@@ -551,7 +577,20 @@ pub fn scan(
                             ts_ms: observed_ms,
                         });
                     }
-                    "task_started" => context.turns_started += 1,
+                    "task_started" => {
+                        context.turns_started += 1;
+                        if let Some(fork) = &mut context.fork_history {
+                            let started_ms = payload["started_at"]
+                                .as_i64()
+                                .and_then(|seconds| seconds.checked_mul(1_000));
+                            // The native turn timestamp survives copying. A whole-second value
+                            // that overlaps the fork's creation time cannot establish ownership.
+                            fork.owned_turn = started_ms
+                                .zip(context.session_started_ms)
+                                .is_some_and(|(turn, fork_start)| turn > fork_start);
+                            fork.saw_owned_turn |= fork.owned_turn;
+                        }
+                    }
                     "task_complete" => context.turns_completed += 1,
                     "turn_aborted" => context.turns_aborted += 1,
                     _ => {}
@@ -591,10 +630,16 @@ pub fn scan(
     if status == ScanStatus::Complete {
         let detail = context.sum_per_call.total + context.sum_carried.total;
         let snapshot = context.final_snapshot.map(|s| i128::from(s.usage.total));
+        let inherited = context
+            .fork_history
+            .as_ref()
+            .and_then(|fork| fork.inherited_total)
+            .map(i128::from)
+            .unwrap_or(0);
         let carried = context.sum_carried.total;
         let (difference, verdict) = match snapshot {
             Some(snap) => {
-                let diff = detail - (snap + carried);
+                let diff = detail - (snap - inherited + carried);
                 let verdict = if diff == 0 { "matched" } else { "mismatch" };
                 (Some(diff), verdict)
             }
@@ -607,9 +652,10 @@ pub fn scan(
                 field: Some("total_tokens".to_string()),
                 position: None,
                 message: format!(
-                    "per-call sum {} != final snapshot {} + compaction carried {} (diff {}); known causes: resumed-session baseline, multi-call interval, source counter regression",
+                    "per-call sum {} != final snapshot {} - inherited {} + compaction carried {} (diff {}); known causes: resumed-session baseline, multi-call interval, source counter regression",
                     detail,
                     snapshot.unwrap_or(0),
+                    inherited,
                     carried,
                     difference.unwrap_or(0)
                 ),

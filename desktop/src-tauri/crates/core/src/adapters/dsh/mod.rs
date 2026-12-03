@@ -1,4 +1,4 @@
-//! DSH: rc.2 native v4 snapshots and the separate historical synthetic doc1 reader.
+//! DSH: native v0/v4 snapshots and the separate historical synthetic doc1 reader.
 //! Installed persistence/LLM/token-meter source references: m3-runtime-samples.md.
 pub mod common;
 pub mod detect;
@@ -146,7 +146,8 @@ impl SourceAdapter for DshAdapter {
         now_ms: i64,
     ) -> Result<ScanOutcome, crate::error::CoreError> {
         if versions::session_v4::is_native_path(&target.path)
-            || matches!(detect::detect(&target.path)?, DetectOutcome::Supported { format, .. } if format == versions::session_v4::FORMAT)
+            || matches!(detect::detect(&target.path)?, DetectOutcome::Supported { format, .. }
+                if format == versions::session_v4::FORMAT || format == versions::session_v0::FORMAT)
         {
             versions::session_v4::scan(target, stored, limits, now_ms)
         } else {
@@ -182,8 +183,8 @@ impl SourceAdapter for DshAdapter {
         CapabilityTable {
             adapter_id:"dsh".into(),product:"DeepSeek Harness (DSH)".into(),surfaces:vec!["harness".into()],
             supported_versions:VERIFIED_VERSION_IMPLS.iter().map(|(v,_)|v.to_string()).collect(),
-            discovery:serde_json::json!({"default_roots":["~/.dsh/sessions"],"env_override":"DSH_HOME (native tilde/CWD resolution)","manual_roots":"home/sessions/workspace/session/file; canonical physical dedup","bounded":true,"pattern":"<sessions>/<encoded-cwd>/<session>/session.v4.jsonl[.zstd]","generation":"highest canonical generation; unsupported future generation never falls back"}),
-            detection:serde_json::json!({"magic":"exact v4 session header, dense seq/time/data rows; separate doc1 synthetic fingerprint","version_field":"physical format 4, not client product version","fail_closed":true,"unknown_version":"unsupported physical generations require evidence"}),
+            discovery:serde_json::json!({"default_roots":["~/.dsh/sessions"],"env_override":"DSH_HOME (native tilde/CWD resolution)","manual_roots":"home/sessions/workspace/session/file; canonical physical dedup","bounded":true,"pattern":"<sessions>/<encoded-cwd>/<session>/session[.v4].jsonl[.zstd]","generation":"highest canonical generation; unsupported future generation never falls back"}),
+            detection:serde_json::json!({"magic":"versioned native header and dense sequence; v0 has packed chunk rows and v4 has individual event rows","version_field":"physical format 0 or 4","fail_closed":true,"unknown_version":"unsupported physical generations require evidence"}),
             fields,
             lifecycle:serde_json::json!({"settlement":"data.usage else last stream usage; only latest sample in the attempt","retry":"llm/retry-started creates a distinct identity","inheritance":"last inherited end-seed cut excluded; ordinary empty resume marker retains history","zeros":"default zero buckets unknown","source_total":"pi-ai total is self-calculated, not independent reported total"}),
             incremental:serde_json::json!({"cursor":"only complete valid bounded snapshot; full fold on changed bytes","caps":"64 MiB file/decoded/window; 4 MiB line; 50,000 lines; cooperative/time limits","half_write":"no events/checkpoint commit","revision":"persisted complete digest + monotonic revision floor","regression":"missing prior attempt or changed native session identity retains old checkpoint and emits diagnostic"}),
@@ -192,7 +193,7 @@ impl SourceAdapter for DshAdapter {
             maintenance:serde_json::json!({"parser_version":DSH_PARSER_VERSION,"evidence_level":"real-container @deepseek-ai/dsh 0.2.0-rc.2, native v4; installed locked modules and pi-ai 0.87.1","metadata_evidence":"0.2.2-rc.5 team mode and 0.2.3-alpha.3 workspace root and action card decision writers","legacy_evidence":"doc1 README 46a7f68 JSONL 行形状仍为合成假设，独立保留，不认证 rc.2","upgrade_policy":"reassess unchanged old checkpoints; only native format, not all client versions, validated"}),
             scheduling:serde_json::json!({"entry":"unified bounded local scan","pause_cancel":"cooperative reads and row folds; stopped snapshot never advances cursor"}),
             limitations:vec![
-                "仅 rc.2 v4 两轮 OpenAI-compatible 本地模型真实验收；其他协议、CLI/UI 面和版本未认证".into(),
+                "已验证 rc.2 v4 本地模型和 v0 DeepSeek 会话。v0 用量来自 assistant/message，流式副本不另计".into(),
                 "标题 API 有一次调用但持久化无结果用量，主循环两次之外的费用/token 覆盖受限".into(),
                 "种子/重试/失败 settlement 按分发源码实施和合成回归；本轮未生成这些路径的真实样本".into(),
                 "只校验采集所需封套、生命周期与用量归属；不代替 DSH 全量工具/压缩/交付关系恢复器".into(),

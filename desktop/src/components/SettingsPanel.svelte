@@ -178,9 +178,10 @@
         return;
       }
       if (p.phase === 'failed') {
+        const errorKey = clearAllPhase === 'rescan' ? 'cleanup.clearAllRescanFailed' : 'cleanup.failed';
         clearAllPhase = '';
         clearAllBusy = false;
-        clearAllError = t('cleanup.failed', { message: p.error ?? '' });
+        clearAllError = t(errorKey, { message: p.error ?? '' });
         return;
       }
       if (p.phase === 'cleared') {
@@ -199,7 +200,7 @@
         if (clearAllBackupPath) {
           clearAllMessage = `${clearAllMessage} ${t('cleanup.clearAllBackupAt', { path: clearAllBackupPath })}`;
         }
-        clearAllMessage = `${clearAllMessage} ${t('cleanup.clearAllTriggered')}`;
+        clearAllMessage = `${clearAllMessage} ${t('cleanup.clearAllRecollected')}`;
         // Reflect clearing/recollection results; parent completion polling also refreshes data.
         void loadStats();
         ondatachanged?.();

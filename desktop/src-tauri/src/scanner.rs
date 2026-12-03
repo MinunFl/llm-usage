@@ -4,10 +4,11 @@
 
 use crate::app_state::{summarize_reports, AppState, RefreshInstanceSummary};
 use llm_usage_core::adapters::framework::{
-    DiscoverContext, RunConfig, ScanLimits, SourceAdapter, SourceRunReport,
+    DiscoverContext, RunConfig, ScanLimits, ScanStatus, SourceAdapter, SourceRunReport,
     DEFAULT_SOURCE_TIME_BUDGET,
 };
 use llm_usage_core::jobs::{RunStart, RunStatus, TriggerKind};
+use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
@@ -89,8 +90,38 @@ pub fn run_refresh(state: &Arc<AppState>, trigger: TriggerKind) -> bool {
 
 /// Full recollection after clearing includes custom-scheduled sources;
 /// retain the clearing flag until recollection ends.
-pub fn run_refresh_after_clear(state: &Arc<AppState>) -> bool {
-    run_refresh_filtered(state, TriggerKind::Manual, None, true)
+pub fn run_refresh_after_clear(state: &Arc<AppState>) -> Result<(), String> {
+    if !run_refresh_filtered(state, TriggerKind::Manual, None, true) {
+        return Err("Re-collection could not start".into());
+    }
+    let refresh = state.refresh.lock().unwrap();
+    if let Some(instance) = refresh
+        .instances
+        .iter()
+        .find(|row| row.status != "succeeded")
+    {
+        let detail = instance.error.as_deref().unwrap_or(&instance.status);
+        return Err(format!("{}: {}", instance.agent, detail));
+    }
+    Ok(())
+}
+
+fn merge_recollection_summary(
+    summaries: &mut Vec<RefreshInstanceSummary>,
+    mut next: RefreshInstanceSummary,
+) {
+    if let Some(previous) = summaries
+        .iter_mut()
+        .find(|row| row.instance_id == next.instance_id)
+    {
+        next.added += previous.added;
+        next.updated += previous.updated;
+        next.events += previous.events;
+        next.diagnostics += previous.diagnostics;
+        *previous = next;
+    } else {
+        summaries.push(next);
+    }
 }
 
 /// Filter source schedules:
@@ -244,7 +275,22 @@ fn run_refresh_in_context(
     let scan_start = now_ms();
     let scan_clock = std::time::Instant::now();
     let mut interrupted = false;
-    for (pair_index, pair) in adapters.chunks(2).enumerate() {
+    let mut active_filter = include.clone();
+    let mut pass_now = now;
+    let mut resume = BTreeSet::new();
+    let mut pairs = adapters.chunks(2).enumerate();
+    loop {
+        let Some((pair_index, pair)) = pairs.next() else {
+            if resume.is_empty() {
+                break;
+            }
+            state.refresh.lock().unwrap().eta_seconds = None;
+            active_filter = Some(std::mem::take(&mut resume));
+            // Round IDs and file visit timestamps must advance even on the same clock tick.
+            pass_now = now_ms().max(pass_now + 1);
+            pairs = adapters.chunks(2).enumerate();
+            continue;
+        };
         let adapter_index = pair_index * 2;
         if trigger != TriggerKind::Manual
             && (!automatic_allowed(state)
@@ -272,7 +318,7 @@ fn run_refresh_in_context(
         };
         // Estimate progress by adapter order; completion reaches 100 percent, while per-file
         // progress stays inside adapters and this runner provides a coarse estimate and ETA.
-        {
+        if pass_now == now {
             let mut refresh = state.refresh.lock().unwrap();
             refresh.progress_percent =
                 ((adapter_index as f64 / total_adapters as f64) * 100.0) as u8;
@@ -289,7 +335,8 @@ fn run_refresh_in_context(
             .enumerate()
             .map(|(offset, adapter)| {
                 let mut config = RunConfig {
-                    run_id_prefix: format!("scan-{now}-a{}", adapter_index + offset),
+                    now_ms: pass_now,
+                    run_id_prefix: format!("scan-{pass_now}-a{}", adapter_index + offset),
                     ..config.clone()
                 };
                 if trigger != TriggerKind::Manual {
@@ -307,7 +354,7 @@ fn run_refresh_in_context(
                     ),
                     config,
                     filter: llm_usage_core::adapters::framework::InstanceFilter {
-                        include: include.clone(),
+                        include: active_filter.clone(),
                         exclude: exclude.clone(),
                     },
                 }
@@ -330,40 +377,73 @@ fn run_refresh_in_context(
             })),
         );
         for (adapter, result) in pair.iter().zip(results) {
-            state
-                .refresh
-                .lock()
-                .unwrap()
-                .completed_adapters
-                .push(adapter.agent().to_string());
+            let continuing = after_clear
+                && result
+                    .as_ref()
+                    .is_ok_and(|reports| reports.iter().any(|report| report.can_resume));
+            if !continuing {
+                let mut refresh = state.refresh.lock().unwrap();
+                if !after_clear
+                    || !refresh
+                        .completed_adapters
+                        .iter()
+                        .any(|agent| agent == adapter.agent())
+                {
+                    refresh.completed_adapters.push(adapter.agent().to_string());
+                }
+            }
             match result {
                 Ok(reports) => {
-                    interrupted |= reports
-                        .iter()
-                        .any(|report| report.finish == RunStatus::Interrupted);
                     // Record success only for RunStatus::Succeeded.
                     // Adapter-wide failure leaves instance outcomes absent, so their deadlines remain unchanged.
-                    for report in &reports {
+                    for (report, mut summary) in reports.iter().zip(summarize_reports(&reports)) {
                         if let Some(outcome) = schedule_outcome(report) {
                             instance_outcomes.insert(report.instance_id.clone(), outcome);
                         }
+                        if after_clear {
+                            if report.can_resume {
+                                resume.insert(report.instance_id.clone());
+                            } else if report
+                                .files
+                                .iter()
+                                .any(|file| file.status == ScanStatus::LineTooLong.as_str())
+                            {
+                                summary.status = RunStatus::Failed.as_str().into();
+                                summary.error.get_or_insert_with(|| {
+                                    "A log record exceeds the configured line limit".into()
+                                });
+                            }
+                            merge_recollection_summary(&mut summaries, summary);
+                        } else {
+                            summaries.push(summary);
+                        }
                     }
-                    summaries.extend(summarize_reports(&reports));
                 }
-                Err(e) => summaries.push(RefreshInstanceSummary {
-                    instance_id: format!("{}@*", adapter.adapter_id()),
-                    agent: adapter.agent().to_string(),
-                    status: "failed".to_string(),
-                    error: Some(e.to_string()),
-                    added: 0,
-                    updated: 0,
-                    files: 0,
-                    events: 0,
-                    diagnostics: 0,
-                }),
+                Err(e) => {
+                    let summary = RefreshInstanceSummary {
+                        instance_id: format!("{}@*", adapter.adapter_id()),
+                        agent: adapter.agent().to_string(),
+                        status: "failed".to_string(),
+                        error: Some(e.to_string()),
+                        added: 0,
+                        updated: 0,
+                        files: 0,
+                        events: 0,
+                        diagnostics: 0,
+                    };
+                    if after_clear {
+                        merge_recollection_summary(&mut summaries, summary);
+                    } else {
+                        summaries.push(summary);
+                    }
+                }
             }
         }
     }
+    interrupted |= summaries.iter().any(|summary| {
+        summary.status == RunStatus::Interrupted.as_str()
+            || after_clear && summary.status != RunStatus::Succeeded.as_str()
+    });
     if trigger != TriggerKind::Manual
         && (!automatic_allowed(state)
             || scan_clock.elapsed() >= std::time::Duration::from_secs(300))
@@ -788,6 +868,107 @@ mod tests {
     use super::*;
 
     #[test]
+    fn clear_recollection_finishes_all_windows_and_surfaces_a_held_record() {
+        use std::io::Write;
+
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../build/clear-recollection-tests")
+            .join(format!("{}-{}", std::process::id(), now_ms()));
+        let source = root.join("source/.codex");
+        std::fs::create_dir_all(source.join("sessions")).unwrap();
+        let path = source.join("sessions/rollout-multi-window.jsonl");
+        let mut file = std::fs::File::create(&path).unwrap();
+        let at = jiff::Timestamp::now().to_string();
+        let header = serde_json::json!({"timestamp": at, "type": "session_meta", "payload": {
+            "id": "multi-window", "timestamp": at, "cli_version": "0.171.0-alpha.13.2"
+        }});
+        let padding = serde_json::json!({"timestamp": at, "type": "response_item",
+            "payload": {"type": "function_call_output", "output": "p".repeat(6 * 1024 * 1024)}
+        })
+        .to_string();
+        writeln!(file, "{header}").unwrap();
+        for (index, padding_rows) in [6, 5, 0].into_iter().enumerate() {
+            let record = serde_json::json!({"timestamp": at, "type": "token_usage_record", "payload": {
+                "response_id": format!("request-{index}"), "thread_id": "multi-window",
+                "usage": {"input_tokens": 8, "cached_input_tokens": 0, "cache_write_input_tokens": 0,
+                    "output_tokens": 2, "reasoning_output_tokens": 0, "total_tokens": 10}
+            }});
+            writeln!(file, "{record}").unwrap();
+            for _ in 0..padding_rows {
+                writeln!(file, "{padding}").unwrap();
+            }
+        }
+        drop(file);
+
+        let state = Arc::new(AppState::init(root.join("llm-usage.sqlite"), "test", false).unwrap());
+        {
+            let mut settings = state.settings.lock().unwrap();
+            settings.manual_roots_only = true;
+            settings.manual_roots = vec![source.to_string_lossy().into_owned()];
+            settings.refresh_interval_secs = 0;
+        }
+        state.clear_job_running.store(true, Ordering::SeqCst);
+        run_refresh_after_clear(&state).unwrap();
+        {
+            let refresh = state.refresh.lock().unwrap();
+            assert!(!refresh.running);
+            assert_eq!(refresh.instances.len(), 1);
+            assert_eq!(refresh.instances[0].status, "succeeded");
+            assert_eq!(refresh.instances[0].added, 3);
+        }
+        {
+            let storage = state.storage.lock().unwrap();
+            let conn = storage.conn();
+            let calls: (i64, i64) = conn
+                .query_row(
+                    "SELECT COUNT(*), SUM(total_tokens) FROM usage_events",
+                    [],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )
+                .unwrap();
+            assert_eq!(calls, (3, 30));
+            let runs: Vec<String> = conn
+                .prepare("SELECT status FROM ingest_runs ORDER BY started_ms")
+                .unwrap()
+                .query_map([], |r| r.get(0))
+                .unwrap()
+                .collect::<Result<_, _>>()
+                .unwrap();
+            assert_eq!(runs, ["interrupted", "interrupted", "succeeded"]);
+            let offset: i64 = conn
+                .query_row(
+                    "SELECT json_extract(cursor_value, '$.offset')
+                FROM ingestion_checkpoints",
+                    [],
+                    |r| r.get(0),
+                )
+                .unwrap();
+            assert_eq!(
+                offset,
+                i64::try_from(std::fs::metadata(&path).unwrap().len()).unwrap()
+            );
+        }
+
+        let mut file = std::fs::OpenOptions::new()
+            .append(true)
+            .open(&path)
+            .unwrap();
+        let blocked = serde_json::json!({"timestamp": at, "type": "event_msg",
+            "payload": {"type": "synthetic", "text": "p".repeat(9 * 1024 * 1024)}
+        });
+        writeln!(file, "{blocked}").unwrap();
+        drop(file);
+        let error = run_refresh_after_clear(&state).unwrap_err();
+        assert!(error.contains("line limit"), "{error}");
+        let storage = state.storage.lock().unwrap();
+        let calls: i64 = storage
+            .conn()
+            .query_row("SELECT COUNT(*) FROM usage_events", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(calls, 3, "prior committed calls are retained");
+    }
+
+    #[test]
     fn pending_pause_stops_automatic_reads_while_settings_wait_for_the_writer() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../build/plan-execution/pause-intent")
@@ -1114,6 +1295,7 @@ mod tests {
             reconciliations: Vec::new(),
             finish: RunStatus::Running,
             error: None,
+            can_resume: false,
         };
         assert_eq!(schedule_outcome(&report), None);
         report.finish = RunStatus::Succeeded;

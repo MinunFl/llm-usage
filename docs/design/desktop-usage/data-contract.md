@@ -849,6 +849,11 @@ without promising to undo completed deletion. Clearing cancellation does not cov
 after commit. Keep buttons disabled after accepted cancellation until completion. For rejected
 cancellation, distinguish finished work from commit entry; do not claim rollback.
 
+After clearing, the dialog stays in the recollection stage across bounded scan windows.
+Resume unfinished sources from their committed cursors and report completion after all
+enabled sources finish. If a source fails or stops without advancing its cursor, report
+incomplete recollection and keep the results already committed.
+
 Settings can force recollection for one enabled local Zed source owned by the current
 statistics user. Confirm the source and choose recent calendar days or exact hour boundaries
 in the statistics timezone. The range includes the start and excludes the end. A Zed thread

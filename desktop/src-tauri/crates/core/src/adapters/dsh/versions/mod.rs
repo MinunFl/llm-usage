@@ -6,6 +6,7 @@
 //! select retains the shared fallback interface; detection rejects unknown explicit format versions.
 
 pub mod session_log_doc1;
+pub mod session_v0;
 pub mod session_v4;
 
 /// This constant selects the latest built-in implementation without network access.
@@ -19,6 +20,7 @@ pub const DSH_FORMAT_VERSION: &str = "session-log-doc-1";
 /// No per-product version mappings; keep native format 4 and the legacy ID separate.
 pub const VERIFIED_VERSION_IMPLS: &[(&str, &str)] = &[
     ("session-log-doc-1", "session_log_doc1"),
+    ("0", "session_v0"),
     ("4", "session_v4"),
 ];
 

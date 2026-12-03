@@ -230,11 +230,13 @@ fn recoverable_qoder_owner(
 
 fn dsh_native_record(path: &Path) -> bool {
     if path.extension().is_some_and(|v| v == "zstd") {
-        return super::dsh::versions::session_v4::generation(path) == Some(4)
-            && matches!(
-                super::dsh::versions::session_v4::detect(path),
-                Ok(DetectOutcome::Supported { .. })
-            );
+        return matches!(
+            super::dsh::versions::session_v4::generation(path),
+            Some(0 | 4)
+        ) && matches!(
+            super::dsh::versions::session_v4::detect(path),
+            Ok(DetectOutcome::Supported { .. })
+        );
     }
     if !path.extension().is_some_and(|v| v == "jsonl") {
         return false;
@@ -252,7 +254,7 @@ fn dsh_native_record(path: &Path) -> bool {
         .lines
         .first()
         .and_then(|line| super::run_policy::json_from_str::<serde_json::Value>(&line.text).ok())
-        .is_some_and(|doc| super::dsh::versions::session_v4::header(&doc))
+        .is_some_and(|doc| super::dsh::versions::session_v4::native_version(&doc).is_some())
 }
 
 fn recoverable_dsh_owner(

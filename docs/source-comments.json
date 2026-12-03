@@ -6069,7 +6069,7 @@
       ]
     },
     "desktop/src-tauri/crates/core/src/adapters/codex/versions/mod.rs": {
-      "codeHash": "7d05114cc03070b8fdd12d735e1915c7c8e7bb7d1788a1059fd66372bef69576",
+      "codeHash": "b3fd791e55c80eda15395956919ea07bb615f4f87a15dba79136b5187ee2052b",
       "comments": [
         {
           "id": "8e154c672a100569",
@@ -6276,133 +6276,133 @@
         },
         {
           "id": "eacacc6e1624f58d",
-          "line": 51,
+          "line": 52,
           "kind": "line",
           "en": "// M2-A native samples: reading/parsing/storage/query expectations for three sessions/49 calls.",
           "zh": "// M2-A 真实样本：3 个会话、49 次调用的读取、解析、入库和查询期望值。"
         },
         {
           "id": "33cd8ce50c685390",
-          "line": 53,
+          "line": 54,
           "kind": "line",
           "en": "// M2-D version-specific redacted rollout-v*.sanitized.json samples and _expectations.md:",
           "zh": "// M2-D 各版本脱敏 rollout-v*.sanitized.json 测试数据及 _expectations.md："
         },
         {
           "id": "4ed6d79f69b747e9",
-          "line": 54,
+          "line": 55,
           "kind": "line",
           "en": "// independent jq calculations; token_usage_record has the checked 0.155 shape, shared through rollout_v1.",
           "zh": "// jq 独立计算；token_usage_record 与已核验的 0.155 格式相同，共用 rollout_v1。"
         },
         {
           "id": "c3a68b6b01f0a546",
-          "line": 58,
+          "line": 59,
           "kind": "line",
           "en": "// Legacy token_count/last_token_usage: full local reads of 238 files and redacted",
           "zh": "// 旧 token_count/last_token_usage：本机完整读取 238 个文件，结合"
         },
         {
           "id": "ee8b44df568ea889",
-          "line": 59,
+          "line": 60,
           "kind": "line",
           "en": "// rollout-legacy-*.sanitized.json reading/parsing/storage/query checks, 2026-09-26.",
           "zh": "// rollout-legacy-*.sanitized.json 核验读取、解析、入库和查询（2026-09-26）。"
         },
         {
           "id": "df60ded79866087d",
-          "line": 83,
+          "line": 84,
           "kind": "line",
           "en": "/// Preserve the old public constant name used by tests/examples.",
           "zh": "/// 兼容公开路径的旧常量名（tests/examples 引用）。"
         },
         {
           "id": "c0b8e1f5e6f5782b",
-          "line": 86,
+          "line": 87,
           "kind": "line",
           "en": "/// Version selection result.",
           "zh": "/// 版本分派结论。"
         },
         {
           "id": "2476e5fee1275cac",
-          "line": 93,
+          "line": 94,
           "kind": "line",
           "en": "/// Detection and scanning share this V30 format-selection function.",
           "zh": "/// 按来源原始版本选择格式实现；探测与扫描共用本函数保证同一策略（V30）。"
         },
         {
           "id": "d45ff26465715880",
-          "line": 112,
+          "line": 113,
           "kind": "line",
           "en": "// If product identity/input format is known but the version is missing, try the latest implementation.",
           "zh": "// 版本字段缺失但 Agent 身份/输入类型已确认：默认回退最新实现。"
         },
         {
           "id": "74dae828c42c3eaa",
-          "line": 120,
+          "line": 121,
           "kind": "line",
           "en": "/// Select the scan implementation using persisted parse_context.cli_version first, avoiding",
           "zh": "/// 为一次扫描解析选择依据：优先用已持久化解析上下文里的 cli_version"
         },
         {
           "id": "3c94b4559f9de8c3",
-          "line": 121,
+          "line": 122,
           "kind": "line",
           "en": "/// repeated header reads. Initial/rescan/missing-context paths read bounded first-line session_meta.",
           "zh": "/// （增量轮次免重复读首行）；首轮/重扫/上下文缺失时有界读首行 session_meta。"
         },
         {
           "id": "ff07163d7a9dce2d",
-          "line": 122,
+          "line": 123,
           "kind": "line",
           "en": "/// Either failed route selects None: LatestFallback through rollout_v1, matching detection.",
           "zh": "/// 任一路径失败都回到 `select(None)` = LatestFallback → rollout_v1（与探测同策略）。"
         },
         {
           "id": "9beea61fec9b842b",
-          "line": 143,
+          "line": 144,
           "kind": "line",
           "en": "/// Read first-line session_meta.payload.cli_version within bounds; read/JSON failures return None.",
           "zh": "/// 有界读首行 session_meta.payload.cli_version（读取失败/非 JSON 均返回 None）。"
         },
         {
           "id": "64b902fba52d8043",
-          "line": 163,
+          "line": 164,
           "kind": "line",
           "en": "/// Dispatch scans through the same registered version policy used by detection (V30).",
           "zh": "/// 统一扫描分派：按注册表选择实现（探测/扫描同一注册表，V30）。"
         },
         {
           "id": "f25a9809ebe3d7ad",
-          "line": 164,
+          "line": 165,
           "kind": "line",
           "en": "/// This dispatcher does not reset consumed cursors on implementation changes; the scan framework decides when to rescan.",
           "zh": "/// 本分派函数不会在实现变化时重置已消费游标，是否重新扫描由扫描框架决定。"
         },
         {
           "id": "8f174b187ff9b779",
-          "line": 165,
+          "line": 166,
           "kind": "line",
           "en": "/// Before registration these legacy files were incompatible with unadvanced cursors, so initial parsing had no retained scan state.",
           "zh": "/// 登记前这些旧文件被判不兼容，游标未推进，首次解析没有遗留扫描状态。"
         },
         {
           "id": "99170c6224e87df5",
-          "line": 192,
+          "line": 193,
           "kind": "line",
           "en": "// M2-D version-specific samples verify these shared-format versions.",
           "zh": "// M2-D 各版本样本已分别核验这些共用格式的版本。"
         },
         {
           "id": "b084130fe865a164",
-          "line": 202,
+          "line": 203,
           "kind": "line",
           "en": "// Register verified 0.139–0.151 versions as rollout_legacy after sample/full-local-read checks.",
           "zh": "// 0.139–0.151 经样本与本机完整读取核验，登记为 rollout_legacy。"
         },
         {
           "id": "28663b54850a64ca",
-          "line": 235,
+          "line": 236,
           "kind": "line",
           "en": "// Unverified releases (such as 0.141.0 or future versions) still use rollout_v1 compatibility fallback.",
           "zh": "// 未核验版本（如 0.141.0、未来版本）仍按未知版本回退 rollout_v1。"
@@ -6410,7 +6410,7 @@
       ]
     },
     "desktop/src-tauri/crates/core/src/adapters/codex/versions/rollout_legacy.rs": {
-      "codeHash": "e56d75320a59cce23879fa6a92a6bb7cd8335263527ca07f21724beb555e818d",
+      "codeHash": "de10a95c0a596d7b96591725478eb65c9513a721d04ad95d80b81b4709be0a8f",
       "comments": [
         {
           "id": "825b84c82a38a6a5",
@@ -6778,189 +6778,210 @@
         },
         {
           "id": "b8000b9e409977a2",
-          "line": 184,
+          "line": 193,
           "kind": "line",
           "en": "/// Require six bounded nonnegative integers; missing/invalid fields return None.",
           "zh": "/// 解析 usage 对象的六个必需数值字段；缺失/类型错误/负值/超限返回 None。"
         },
         {
           "id": "cbebda13d77f8c66",
-          "line": 242,
+          "line": 251,
           "kind": "line",
           "en": "/// last_token_usage classification using the native checks described above.",
           "zh": "/// last_token_usage 语义判定结论（文件头核验依据的分类）。"
         },
         {
           "id": "278ee7ed4ba4a683",
-          "line": 245,
+          "line": 254,
           "kind": "line",
           "en": "/// Observed new call: positive delta, valid first record or changed echo after regression.",
           "zh": "/// 新调用（delta>0，或首条有效，或回归基线上的真实回声变化）。"
         },
         {
           "id": "2625f09a52d37575",
-          "line": 247,
+          "line": 256,
           "kind": "line",
           "en": "/// Changed last with zero delta after compacted: emit a carried call excluded from snapshot comparison.",
           "zh": "/// 压缩摘要调用回声（delta==0 且 last 变化且紧随 compacted）：发事件但对账排除。"
         },
         {
           "id": "f6dcc9157d2d4ce1",
-          "line": 249,
+          "line": 258,
           "kind": "line",
           "en": "/// Zero delta with unchanged last is a duplicate report; skip it.",
           "zh": "/// 同一调用的重复上报（delta==0 且 last 未变）：去重跳过。"
         },
         {
           "id": "64a0b39a60b500e8",
-          "line": 251,
+          "line": 260,
           "kind": "line",
           "en": "/// Missing/all-zero last has no individual usage; skip it and expose residuals in reconciliation.",
           "zh": "/// 无逐次用量（last 缺失/全零）：跳过，残差由对账报告。"
         },
         {
           "id": "43e167dc0c9a603f",
-          "line": 255,
+          "line": 264,
           "kind": "line",
           "en": "/// Classify one token_count last echo using the checked rules.",
           "zh": "/// 按核验判据分类一条 token_count 的 last 回声。"
         },
         {
           "id": "4b9674ae6049f0d2",
-          "line": 266,
+          "line": 275,
           "kind": "line",
           "en": "// A valid first last represents the first observed call, including resumed sessions; diagnose residuals.",
           "zh": "// 首条：last 有实际用量即首调（或续接会话的首调），残差由对账暴露。"
         },
         {
           "id": "b6971c41055f55c0",
-          "line": 276,
+          "line": 285,
           "kind": "line",
           "en": "// Positive delta covers one or more calls; last is latest (13,032/13,032 native echoes changed).",
           "zh": "// 区间内 ≥1 次调用；last 是最新一次（核验：13,032/13,032 伴随 last 变化）。"
         },
         {
           "id": "7f6347dd7a0cbf54",
-          "line": 287,
+          "line": 296,
           "kind": "line",
           "en": "// This case was absent from 13,481 native records; emit the changed nonzero echo and diagnose residuals.",
           "zh": "// 13,481 条真实记录中未出现此情况；保留已变化的非零回声，并诊断剩余差值。"
         },
         {
           "id": "968ef1fd67b0e287",
-          "line": 294,
+          "line": 303,
           "kind": "line",
           "en": "// On native regression, emit a changed nonzero echo and reset the comparison baseline.",
           "zh": "// 来源计数回退时，保留已变化的非零回声，并重置比较基线。"
         },
         {
           "id": "84115b40fdfc86ec",
-          "line": 305,
+          "line": 314,
           "kind": "line",
           "en": "/// Build model_call from last_token_usage with seq:<session>:<line-number> identity.",
           "zh": "/// 从 token_count 的 last_token_usage 构造 model_call 事件（身份 seq:{session}:{行号}）。"
         },
         {
           "id": "ff91c422956d64f4",
-          "line": 374,
+          "line": 383,
           "kind": "line",
           "en": "/// Incrementally scan legacy rollout files through CodexAdapter registry dispatch.",
           "zh": "/// 增量扫描一个旧版 rollout JSONL 文件（统一入口 `CodexAdapter::scan` 按注册表分派）。"
         },
         {
+          "id": "3cf073162f8462bf",
+          "line": 466,
+          "kind": "line",
+          "en": "// This verified generation rewrites envelope timestamps when copying a fork.",
+          "zh": "// 这个经过验证的版本在复制派生会话时会重写事件外层时间戳。"
+        },
+        {
           "id": "02ff40b73693b783",
-          "line": 464,
+          "line": 479,
           "kind": "line",
           "en": "// All 91 checked legacy compacted records lacked a carried-record copy.",
           "zh": "// 旧版 latest_token_usage_record 全为 null（91/91 实读），无携带记录副本；"
         },
         {
           "id": "a7fabb41404cf71b",
-          "line": 465,
+          "line": 480,
           "kind": "line",
           "en": "// Use the marker only for changed last with zero delta.",
           "zh": "// 仅作为 delta==0 且 last 变化的结构标记。"
         },
         {
+          "id": "125fbde0c56d4856",
+          "line": 586,
+          "kind": "line",
+          "en": "// The native turn timestamp survives copying. A whole-second value",
+          "zh": "// 复制时保留原始轮次时间。若轮次的秒级时间戳"
+        },
+        {
+          "id": "b7e94c57c3cf5615",
+          "line": 587,
+          "kind": "line",
+          "en": "// that overlaps the fork's creation time cannot establish ownership.",
+          "zh": "// 与派生会话的创建时刻重叠，则无法确认该轮次用量的归属。"
+        },
+        {
           "id": "b40950a3cc185f6d",
-          "line": 560,
+          "line": 599,
           "kind": "line",
           "en": "// Ignore known structural records without usage in this series.",
           "zh": "// 旧系列已知结构类型：内容不含 usage，静默忽略。"
         },
         {
           "id": "df9ea9317849dea2",
-          "line": 589,
+          "line": 628,
           "kind": "line",
           "en": "// Reconcile only at the current EOF while allowing future appends:",
           "zh": "// 对账只在读到当前文件尾时进行（文件可能仍在增长）："
         },
         {
           "id": "8c1c44d48e185a0a",
-          "line": 590,
+          "line": 629,
           "kind": "line",
           "en": "// regular+carried sum = final snapshot+carried; native snapshots exclude compaction-summary echoes.",
           "zh": "// Σ逐次（regular + carried）== 最终快照 + Σ carried（压缩摘要回声被源端排除出快照）。"
         },
         {
           "id": "87be8740ba4be328",
-          "line": 626,
+          "line": 672,
           "kind": "line",
           "en": "// Keep the final native interval snapshot for comparison without adding it to totals.",
           "zh": "// 最终快照存为来源原生区间汇总，仅作对照，不参与求和。"
         },
         {
           "id": "6c2be522514c84a7",
-          "line": 656,
+          "line": 702,
           "kind": "line",
           "en": "// Legacy call classification requires total and last together; malformed snapshots can hide observed calls.",
           "zh": "// 旧格式需要 total 与 last 一起识别调用；异常快照也可能使调用无法识别。"
         },
         {
           "id": "d64bcd83d6e5368a",
-          "line": 720,
+          "line": 766,
           "kind": "line",
           "en": "// Positive delta is a new observed call even if last equals its predecessor (13,032/13,032 native checks).",
           "zh": "// delta>0 恒为新调用（实读 13,032/13,032；不依赖 last 是否与上一条相同）。"
         },
         {
           "id": "01e12a4bf19fea28",
-          "line": 726,
+          "line": 772,
           "kind": "line",
           "en": "// Missing last cannot produce an individual usage event.",
           "zh": "// last 缺失时无法生成逐次用量事件。"
         },
         {
           "id": "2fef2f6e2252ce0f",
-          "line": 744,
+          "line": 790,
           "kind": "line",
           "en": "// Compaction-summary echo leaves total unchanged and changes last to total-only positive usage.",
           "zh": "// 压缩摘要回声：total 不动、last 变化（退化为仅 total>0）。"
         },
         {
           "id": "74dd7d9ccda015ca",
-          "line": 751,
+          "line": 797,
           "kind": "line",
           "en": "// A zero-delta change without compacted was not observed natively; retain the changed nonzero echo.",
           "zh": "// 无 compacted 的零增量变化未在真实记录中出现；保留变化的非零回声。"
         },
         {
           "id": "a7c3fdb529669c99",
-          "line": 762,
+          "line": 808,
           "kind": "line",
           "en": "// Regression plus changed usage emits a call, matching native 0.142.3 L338.",
           "zh": "// 计数回退 + 真实回声变化（0.142.3 L338 实读形状）⇒ 发事件。"
         },
         {
           "id": "9ed24098360338d0",
-          "line": 773,
+          "line": 819,
           "kind": "line",
           "en": "// Regression with all-zero last has no individual usage, matching native 0.142.3 L456.",
           "zh": "// 回退且 last 全零（0.142.3 L456 实读形状）⇒ 无逐次用量。"
         },
         {
           "id": "4848b3d8d600aa12",
-          "line": 784,
+          "line": 830,
           "kind": "line",
           "en": "// Regression with unchanged last has no new observed call.",
           "zh": "// 回退且 last 未变 ⇒ 无新调用。"
@@ -10541,18 +10562,18 @@
       "codeHash": "7dc0b54629e5c1f3592dd35ce3bf08599c5f894de66328529e9213b056733cdc",
       "comments": [
         {
-          "id": "5c9feaabbe2a58bd",
+          "id": "f72c8fadf7ca4e24",
           "line": 1,
           "kind": "line",
-          "en": "//! DSH detection distinguishes native rc.2 v4 headers from legacy documented JSONL.",
-          "zh": "//! DSH 探测分别识别原生 rc.2 v4 文件头和旧文档核对的 JSONL。"
+          "en": "//! DSH detection distinguishes native v0/v4 headers from legacy documented JSONL.",
+          "zh": "//! DSH 检测会区分原生 v0/v4 文件头和旧版文档描述的 JSONL。"
         },
         {
-          "id": "dcbf419ce6137feb",
+          "id": "bb85529b769a11df",
           "line": 2,
           "kind": "line",
-          "en": "//! Native generated/zstd files use bounded v4 detection; reject other explicit formats.",
-          "zh": "//! 原生生成文件及 zstd 使用有界 v4 探测；拒绝其他显式格式版本。"
+          "en": "//! Native generated/zstd files use bounded header detection.",
+          "zh": "//! 原生会话文件及其 zstd 压缩文件使用有界的文件头检测。"
         },
         {
           "id": "4df5f702c965ede9",
@@ -10585,14 +10606,14 @@
       ]
     },
     "desktop/src-tauri/crates/core/src/adapters/dsh/mod.rs": {
-      "codeHash": "3e1cd6cd97d73d4bda395cfbac10f052e482166c5a9c5cec3a014a1202c508f3",
+      "codeHash": "592fbbef404b5257e83a6db90d6912b85601a3bc031b410a92b94d3759e54b22",
       "comments": [
         {
-          "id": "90d1d6475e2088e5",
+          "id": "88dd71d3c9980ee0",
           "line": 1,
           "kind": "line",
-          "en": "//! DSH: rc.2 native v4 snapshots and the separate historical synthetic doc1 reader.",
-          "zh": "//! DSH：rc.2 真实 v4 快照与独立的历史合成 doc1 读取器。"
+          "en": "//! DSH: native v0/v4 snapshots and the separate historical synthetic doc1 reader.",
+          "zh": "//! DSH 支持原生 v0/v4 快照，并保留用于旧版合成样本的独立 doc1 读取器。"
         },
         {
           "id": "d0ec40e7f3989209",
@@ -10618,7 +10639,7 @@
       ]
     },
     "desktop/src-tauri/crates/core/src/adapters/dsh/versions/mod.rs": {
-      "codeHash": "98c2b2b13416b64b42d11094ad4bc2d8be7aa4e58b8bbdb1074024f8f20f1409",
+      "codeHash": "37b51fb755f51d170ae0e3b7e926ba2bf98c2e58c6631a1f48323d1e01c803ca",
       "comments": [
         {
           "id": "5b94225e2cfb7504",
@@ -10664,77 +10685,77 @@
         },
         {
           "id": "58758aac42fffe49",
-          "line": 11,
+          "line": 12,
           "kind": "line",
           "en": "/// This constant selects the latest built-in implementation without network access.",
           "zh": "/// 当前格式实现标识（\"最新内置解析器\"由本常量明确指定，不联网获取）。"
         },
         {
           "id": "0e4c364700750f9c",
-          "line": 14,
+          "line": 15,
           "kind": "line",
           "en": "/// Legacy format ID based on README 46a7f68 event/replacement rules, not a product version.",
           "zh": "/// 文档级格式版本（非产品版本）：按固定 README 46a7f68 的事件与替换语义实现，"
         },
         {
           "id": "3c8ad76e749aac00",
-          "line": 15,
+          "line": 16,
           "kind": "line",
           "en": "/// Native format-4 samples do not verify this separate legacy format.",
           "zh": "/// 原生格式 4 样本不能替代独立旧格式的核验。"
         },
         {
           "id": "682d0fc41f5d35d9",
-          "line": 18,
+          "line": 19,
           "kind": "line",
           "en": "/// Registered format IDs mapped to implementations.",
           "zh": "/// 已验证支持的格式版本 → 格式实现。"
         },
         {
           "id": "3db067294bc42736",
-          "line": 19,
+          "line": 20,
           "kind": "line",
           "en": "/// No per-product version mappings; keep native format 4 and the legacy ID separate.",
           "zh": "/// 不按产品版本登记，原生格式 4 与旧格式标识分别保存。"
         },
         {
           "id": "a0e8a2e654f77f58",
-          "line": 25,
+          "line": 27,
           "kind": "line",
           "en": "/// Version selection result.",
           "zh": "/// 版本分派结论。"
         },
         {
           "id": "093c673c60241be3",
-          "line": 32,
+          "line": 34,
           "kind": "line",
           "en": "/// Detection and scanning share this V30 format-selection function.",
           "zh": "/// 按格式版本选择实现；探测与扫描共用本函数保证同一策略（V30）。"
         },
         {
           "id": "12863cabaa787e38",
-          "line": 45,
+          "line": 47,
           "kind": "line",
           "en": "// Detection rejects unknown explicit formats; retain the shared selection interface.",
           "zh": "// 实际 detect 已拒绝未知明示格式；保留统一选择接口。"
         },
         {
           "id": "c696d633c0bb8f4b",
-          "line": 52,
+          "line": 54,
           "kind": "line",
           "en": "// Detection requires a native header or legacy shape; None preserves the common interface.",
           "zh": "// 实际 detect 要求原生 header 或旧指纹，缺失分支保持统一形状。"
         },
         {
           "id": "3a913767df37a710",
-          "line": 78,
+          "line": 80,
           "kind": "line",
           "en": "// Test fallback branches directly; successful detection supplies a supported native or legacy format.",
           "zh": "// 直接测试回退分支；探测成功会提供已支持的原生或旧格式。"
         },
         {
           "id": "ff03c88b57d2374d",
-          "line": 79,
+          "line": 81,
           "kind": "line",
           "en": "// Preserve the same LatestFallback result shape as other registries for V30 checks.",
           "zh": "// 仅保持与其他 Agent 注册表相同的 LatestFallback 形状（V30 结构检查）。"
@@ -11271,8 +11292,41 @@
         }
       ]
     },
+    "desktop/src-tauri/crates/core/src/adapters/dsh/versions/session_v0.rs": {
+      "codeHash": "0bc59a244903075404c8ec14ee07771fc0734a1f7a92cbc5f3787e5cf378607a",
+      "comments": [
+        {
+          "id": "00c08c6942a3b4ef",
+          "line": 1,
+          "kind": "line",
+          "en": "//! Native v0 framing from @deepseek-ai/dsh-session 0.1.0-rc.6.",
+          "zh": "//! 原生 v0 记录结构依据 @deepseek-ai/dsh-session 0.1.0-rc.6。"
+        },
+        {
+          "id": "0b0ef01b5b46dac4",
+          "line": 44,
+          "kind": "line",
+          "en": "// A compacted row stores adjacent assistant/chunk events. Validate the framing and",
+          "zh": "// 一条合并记录保存相邻的 assistant/chunk 事件。校验记录结构后，"
+        },
+        {
+          "id": "dafd35a4e3da936d",
+          "line": 45,
+          "kind": "line",
+          "en": "// advance over their native sequence range without expanding their text.",
+          "zh": "// 游标跨过这些事件的原生序号范围，无需展开文本。"
+        },
+        {
+          "id": "46fe27125aef2944",
+          "line": 115,
+          "kind": "line",
+          "en": "// The v0 package's generated known-event-types catalog.",
+          "zh": "// 由 v0 分发包生成的已知事件类型目录。"
+        }
+      ]
+    },
     "desktop/src-tauri/crates/core/src/adapters/dsh/versions/session_v4.rs": {
-      "codeHash": "cd8c74269ac6c098dbc5cb389e3b0e00106edd14e547916aa7b8feb656f25124",
+      "codeHash": "d9cdca671a3d21a92cc5b7611ae0f9bfb9f596cbee271baa27add05a1b564667",
       "comments": [
         {
           "id": "661d0fae52a58206",
@@ -11290,35 +11344,35 @@
         },
         {
           "id": "73f987d7bd4c0953",
-          "line": 24,
+          "line": 25,
           "kind": "line",
           "en": "// Exact vocabulary from the installed @deepseek-ai/dsh-session generated catalog.",
           "zh": "// 枚举值来自已安装 @deepseek-ai/dsh-session 生成的完整列表。"
         },
         {
           "id": "bab75730346dae25",
-          "line": 272,
+          "line": 290,
           "kind": "line",
           "en": "// A clean EOF after the header is pending. The scanner diagnoses unreadable event frames.",
           "zh": "// 读完文件头就到达文件末尾时，等待后续写入。事件帧读取失败由扫描器记录诊断。"
         },
         {
           "id": "0368059f8f4bec27",
-          "line": 682,
+          "line": 734,
           "kind": "line",
           "en": "// Inherited rows establish lifecycle coordinates, but never local usage.",
           "zh": "// 继承行用于确定生命周期位置，不计为本机用量。"
         },
         {
           "id": "0b8b1298b8b5dfa9",
-          "line": 759,
+          "line": 817,
           "kind": "line",
           "en": "// A settlement without reported usage does not overwrite a prior sample.",
           "zh": "// 未报告用量的 settlement 不覆盖此前样本。"
         },
         {
           "id": "f6d2d828e818537d",
-          "line": 760,
+          "line": 818,
           "kind": "line",
           "en": "// It still establishes an observed attempt when no sample exists.",
           "zh": "// 没有此前样本时，它仍记录一次已观测尝试。"
@@ -11326,7 +11380,7 @@
       ]
     },
     "desktop/src-tauri/crates/core/src/adapters/framework.rs": {
-      "codeHash": "709f25dc216a95cea5c80108c9afb566957906f60ac814a20ec21f3f554c7b34",
+      "codeHash": "8bd544c4e5779c83f6a1885c6d0eae58c2779000fd9b7804a2ec99c2905f7271",
       "comments": [
         {
           "id": "e7ed0434fb68aedc",
@@ -12008,246 +12062,253 @@
           "zh": "/// 逐实例运行报告。"
         },
         {
+          "id": "9c12c16b3b3325d6",
+          "line": 744,
+          "kind": "line",
+          "en": "/// A budget stop with a committed cursor change can continue from that position.",
+          "zh": "/// 达到扫描上限且已提交新的游标时，可从该位置继续。"
+        },
+        {
           "id": "6fbb96a9f3446074",
-          "line": 746,
+          "line": 748,
           "kind": "line",
           "en": "/// Discover and detect/scan each file, then commit the instance in one transaction (V12).",
           "zh": "/// 运行一个适配器：发现 → 逐文件探测/扫描 → 单事务提交（V12 语义）。"
         },
         {
           "id": "976c1bfdde487496",
-          "line": 747,
+          "line": 749,
           "kind": "line",
           "en": "/// Return instance reports; isolate file failures and mark an unsuccessful instance commit failed.",
           "zh": "/// 返回逐实例报告；单文件失败不中断其他文件，实例提交失败标 failed。"
         },
         {
           "id": "8bbaad48b4ab22d3",
-          "line": 757,
+          "line": 759,
           "kind": "line",
           "en": "/// Instance filters support source schedules: custom-scheduled sources use their own triggers,",
           "zh": "/// 实例过滤（逐源定时：自定义计划的来源只按自身节奏触发，"
         },
         {
           "id": "f888952000f96b42",
-          "line": 758,
+          "line": 760,
           "kind": "line",
           "en": "/// global refresh excludes them, and due-source refresh includes only due instances.",
           "zh": "/// 全局刷新排除它们；到期刷新只包含到期实例）。"
         },
         {
           "id": "3140da4f38f3d036",
-          "line": 761,
+          "line": 763,
           "kind": "line",
           "en": "/// Include these instances only; None imposes no inclusion filter.",
           "zh": "/// 仅这些实例参与（None = 不限）。"
         },
         {
           "id": "c789c6a9f9c80d61",
-          "line": 763,
+          "line": 765,
           "kind": "line",
           "en": "/// Skip these instances; None imposes no exclusion filter.",
           "zh": "/// 这些实例跳过（None = 不排除）。"
         },
         {
           "id": "048e42168dbe22d2",
-          "line": 783,
+          "line": 785,
           "kind": "line",
           "en": "/// Filtered run_adapter_scan for source scheduling.",
           "zh": "/// 带实例过滤的运行（run_adapter_scan 的过滤版；逐源定时接线用）。"
         },
         {
           "id": "5f26167d6c4054ad",
-          "line": 784,
+          "line": 786,
           "kind": "line",
           "en": "/// Check source_instances.enabled before reading from any trigger:",
           "zh": "/// 读取前检查 source_instances.enabled，所有触发方式均遵循该设置："
         },
         {
           "id": "abf4fb547ade849d",
-          "line": 785,
+          "line": 787,
           "kind": "line",
           "en": "/// Interval, Startup, Manual or FixedTime. Read only enabled local sources,",
           "zh": "/// Interval、Startup、Manual 和 FixedTime 仅读取已启用的本地来源。"
         },
         {
           "id": "15eb7375e57a7184",
-          "line": 786,
+          "line": 788,
           "kind": "line",
           "en": "/// preserving set_source_enabled behavior after an instance is disabled.",
           "zh": "/// 保持 set_source_enabled 的行为，实例停用后不再读取。"
         },
         {
           "id": "e0b49ef56b24a6ad",
-          "line": 787,
+          "line": 789,
           "kind": "line",
           "en": "/// If disabled-instance loading fails, stop this adapter before reading sources.",
           "zh": "/// 停用集加载失败时本适配器 fail-closed（宁可不扫，不越权读取）。"
         },
         {
           "id": "484b660b1b61f503",
-          "line": 841,
+          "line": 843,
           "kind": "line",
           "en": "/// Keep source parsing outside the writer lock; metadata and commits use it.",
           "zh": "/// 解析来源文件时不持有写入锁；元数据处理和提交使用该锁。"
         },
         {
           "id": "f3fa767c7b31f833",
-          "line": 916,
+          "line": 918,
           "kind": "line",
           "en": "/// Two source-instance slots, one existing writer; results retain request/root order.",
           "zh": "/// 两个来源实例可并行解析，共用现有写入器；结果保留请求和根目录顺序。"
         },
         {
           "id": "175e462dc31a22e2",
-          "line": 1011,
+          "line": 1013,
           "kind": "line",
           "en": "// A worker panic may leave a running job; normal Storage recovery handles it.",
           "zh": "// 工作线程 panic 可能留下运行中的任务；由 Storage 的常规恢复处理。"
         },
         {
           "id": "199054fc86dbcaf7",
-          "line": 1064,
+          "line": 1066,
           "kind": "line",
           "en": "/// Metadata and commits share the existing writer; source parsing holds no writer lock.",
           "zh": "/// 元数据处理和提交共用现有写入器；来源解析不持有写入锁。"
         },
         {
           "id": "cae6d76672a75006",
-          "line": 1086,
+          "line": 1088,
           "kind": "line",
           "en": "// Deduplicate environment/default/manual roots; normalize Windows case aliases first.",
           "zh": "// 根去重（环境覆盖/默认/手工可能指向同一目录；Windows 大小写别名先归一）。"
         },
         {
           "id": "d21394a0a2e0e5ef",
-          "line": 1117,
+          "line": 1119,
           "kind": "line",
           "en": "// Archive adapters use an empty file list and perform their own detection.",
           "zh": "// 归档适配器使用空文件列表，自行完成格式探测。"
         },
         {
           "id": "bac97781806969ca",
-          "line": 1196,
+          "line": 1199,
           "kind": "line",
           "en": "// A merged request performed no scan here; do not report it as completed.",
           "zh": "// 本次未执行扫描；不能把合并请求报告为已成功完成。"
         },
         {
           "id": "5dde7288e8077ed8",
-          "line": 1246,
+          "line": 1249,
           "kind": "line",
           "en": "// Preparation failures and cancellation finish the run just",
           "zh": "// 准备失败和取消均应结束本次运行，"
         },
         {
           "id": "57b3ae77e44f2296",
-          "line": 1247,
+          "line": 1250,
           "kind": "line",
           "en": "// like archive failures, without leaving a running job behind.",
           "zh": "// 与归档失败一致，避免留下运行中的任务。"
         },
         {
           "id": "438624318f5ed045",
-          "line": 1431,
+          "line": 1442,
           "kind": "line",
           "en": "// Skip commits when no file changed; unchanged scans do not advance the data revision.",
           "zh": "// 无任何文件变化时跳过提交（无变化扫描不推进修订号）。"
         },
         {
           "id": "fabc00fa613e0cb1",
-          "line": 1449,
+          "line": 1460,
           "kind": "line",
           "en": "// Commit native aggregates with events and cursors; any failure permits a complete replay.",
           "zh": "// 原生汇总与事件、游标一起提交；任一失败均可完整重放。"
         },
         {
           "id": "089e13456a9d10f0",
-          "line": 1527,
+          "line": 1541,
           "kind": "line",
           "en": "/// Register one file, check continuity, detect when needed, scan and collect batch results.",
           "zh": "/// 注册单个文件、检查续读状态，按需探测后增量读取并收集批次结果。"
         },
         {
-          "id": "40c68af8f54b4c9a",
-          "line": 1528,
+          "id": "e1ca6d2992905f84",
+          "line": 1542,
           "kind": "line",
-          "en": "/// Return the file report and whether an actual read occurred.",
-          "zh": "/// 返回（文件报告， 是否发生了实际读取）。"
+          "en": "/// Return the report, whether the file was scanned, and whether its cursor advanced in the batch.",
+          "zh": "/// 返回报告、文件是否已扫描，以及本批次是否推进了文件游标。"
         },
         {
           "id": "3ee4c9451471341c",
-          "line": 1576,
+          "line": 1590,
           "kind": "line",
           "en": "// After a path miss, check file identity; renaming the same stream does not create a new file.",
           "zh": "// 注册/改名探测：路径未命中时按身份命中（同一内容流改名不算新文件）。"
         },
         {
           "id": "02528c8dd91c4214",
-          "line": 1611,
+          "line": 1625,
           "kind": "line",
           "en": "// Skip unchanged files whose bytes are fully consumed and continuity is intact.",
           "zh": "// 文件字节已全部读取且续读状态连续时，跳过未变化文件。"
         },
         {
           "id": "9d0c2e91509c108c",
-          "line": 1633,
+          "line": 1647,
           "kind": "line",
           "en": "// Detect again on first scan/rescan; restrict verified incompatible versions and unknown formats (V17).",
           "zh": "// 首次或重扫时重新探测格式；已确认不兼容的版本与未知格式 fail closed（V17），"
         },
         {
           "id": "198b859d7d61f323",
-          "line": 1634,
+          "line": 1648,
           "kind": "line",
           "en": "// Unknown/missing versions use the latest registered Agent reader and retain compatibility metadata.",
           "zh": "// 未知/缺失版本按该 Agent 注册表选择最新内置解析器并带兼容标记。"
         },
         {
           "id": "616f191a375ddba7",
-          "line": 1782,
+          "line": 1796,
           "kind": "line",
           "en": "// File error isolation must not classify cancellation or another control stop as invalid data.",
           "zh": "// 文件错误隔离不能把取消或其他控制性停止判为数据错误。"
         },
         {
           "id": "54161423f8c8db7d",
-          "line": 1810,
+          "line": 1824,
           "kind": "line",
           "en": "// V30 fallback with structural diagnostics and no events/valid exclusive aggregate is incompatible.",
           "zh": "// 未知版本兼容尝试（V30）：无事件或独立有效累计行且带结构诊断 ⇒ 不兼容。"
         },
         {
           "id": "9f7386b606dcd1c5",
-          "line": 1811,
+          "line": 1825,
           "kind": "line",
           "en": "// Duplicate/OverlapUnknown reconciliation snapshots do not establish valid usage, such as old Codex without calls.",
           "zh": "// Duplicate/OverlapUnknown 对账快照不能替代有效的用量记录，如缺少逐次记录的旧 Codex。"
         },
         {
           "id": "07e4d297d19a4f7b",
-          "line": 1812,
+          "line": 1826,
           "kind": "line",
           "en": "// Keep prior results without new cursors/aggregates; retry after a parser update or explicit rescan.",
           "zh": "// 保留旧结果、不提交事件/游标/聚合；下轮解析器更新或显式重扫可重新尝试。"
         },
         {
           "id": "970b8f6a24b72d08",
-          "line": 1849,
+          "line": 1864,
           "kind": "line",
           "en": "// EOF may leave an incomplete last line; a later append must still get priority.",
           "zh": "// 读到文件末尾时最后一行可能尚未写完，后续追加仍应优先读取。"
         },
         {
           "id": "9422581303f5f5e3",
-          "line": 1918,
+          "line": 1935,
           "kind": "line",
           "en": "/// Detection JSON in source_files.format_status (v3): selected metadata fields, without message content.",
           "zh": "/// source_files.format_status（v3）的探测 JSON，仅含选定元数据，不含正文。"
         },
         {
           "id": "8c2e0b42d3403f51",
-          "line": 1945,
+          "line": 1962,
           "kind": "line",
           "en": "/// File-stream identity: creation time and sampled prefix fingerprint/length, independent of path.",
           "zh": "/// 文件内容流身份：创建时间 + 首采样指纹（追加稳定，不依赖路径）。"
@@ -27547,7 +27608,7 @@
       ]
     },
     "desktop/src-tauri/crates/core/src/adapters/routing.rs": {
-      "codeHash": "4203ea43255bbb4a070348799535b6f1e22b41766e10649686f00651e21096a5",
+      "codeHash": "2786ecd84feb08720977ac29dbbc1575202d42f09785a60bf4f8116563bc1215",
       "comments": [
         {
           "id": "ef1e40955fe881fb",
@@ -27642,35 +27703,35 @@
         },
         {
           "id": "73252ead554034ea",
-          "line": 270,
+          "line": 272,
           "kind": "line",
           "en": "/// Each physical file has one owner. Verified Qwen/DSH/Qoder repairs require no statistical history.",
           "zh": "/// 每个物理文件只有一个归属；已核验的 Qwen、DSH、Qoder 修复要求旧来源没有统计历史。"
         },
         {
           "id": "d3f6c75bc25dcbb6",
-          "line": 271,
+          "line": 273,
           "kind": "line",
           "en": "/// Other unrecognized registrations also require no checkpoint; never transfer valid historical contributions.",
           "zh": "/// 其他未识别登记还要求没有检查点，不能转移有效历史贡献。"
         },
         {
           "id": "eb8f82e992d8e946",
-          "line": 272,
+          "line": 274,
           "kind": "line",
           "en": "/// None requests format detection outside the writer before retrying the ownership decision.",
           "zh": "/// 返回 None 时，先在写锁外检测格式，再重新判定归属。"
         },
         {
           "id": "f845422e38f41884",
-          "line": 344,
+          "line": 346,
           "kind": "line",
           "en": "// Hide only an empty unrecognized owner after its final file transfers.",
           "zh": "// 最后文件转移后，仅隐藏没有历史的未识别旧来源。"
         },
         {
           "id": "6a2583ea68e2b30b",
-          "line": 345,
+          "line": 347,
           "kind": "line",
           "en": "// Retain visible diagnostics for other invalid manual files.",
           "zh": "// 其他手工选择的坏文件仍保留可见诊断。"
@@ -41171,7 +41232,7 @@
       ]
     },
     "desktop/src-tauri/crates/core/tests/codex_release_030.rs": {
-      "codeHash": "d8ef4f63dff1534c7a8aa2ea060bd6093e0654748f1f5040438c0380c49d48fb",
+      "codeHash": "4866d1e483e5f0d73f38fdcb12faaaa0de22773889c10ecb62ef852061b6c46f",
       "comments": [
         {
           "id": "b9587f0c66821272",
@@ -42274,7 +42335,7 @@
       ]
     },
     "desktop/src-tauri/crates/core/tests/dsh_v4_contract.rs": {
-      "codeHash": "06cf8b611707abd1ed93075eddacb4fd942b79b25185241cf2c619602aae240a",
+      "codeHash": "d8e5564ed48528d6bee9a84e2ffe42ace94508a4bae76b1c5bd1e98e4bd60094",
       "comments": [
         {
           "id": "3a6fe6406c1b270c",
@@ -42282,6 +42343,13 @@
           "kind": "line",
           "en": "//! Selected fields from the native npm rc.2 v4 sample; mutations below are synthetic.",
           "zh": "//! 从真实 npm rc.2 v4 样本提取允许字段；以下修改样本为合成测试。"
+        },
+        {
+          "id": "124a3854c8f573f4",
+          "line": 88,
+          "kind": "line",
+          "en": "// Native zstd persistence can append frames independently.",
+          "zh": "// 原生 zstd 持久化可以独立追加压缩帧。"
         }
       ]
     },
@@ -52627,7 +52695,7 @@
       ]
     },
     "desktop/src-tauri/src/commands.rs": {
-      "codeHash": "2491ff108ceb005f57dd050472b035b084839611fbb0f549a5ab8082a8eadefb",
+      "codeHash": "73cfa667f5f25ef9389e7c50f003852655492f859a47d2a7688a977b9f8b7be8",
       "comments": [
         {
           "id": "e51b6015b03f1ad3",
@@ -53071,11 +53139,11 @@
           "zh": "// 先等当前采集结束再清。"
         },
         {
-          "id": "06608eb8f2636b8f",
+          "id": "3b5110cdca97e518",
           "line": 1833,
           "kind": "line",
-          "en": "// Reset cursors request a full collection; the top bar polls refresh progress.",
-          "zh": "// 游标已重置，本轮刷新即全量重新采集；进度由 state.refresh 顶栏轮询展示。"
+          "en": "// Wait for every committed collection window before reporting completion.",
+          "zh": "// 等所有采集窗口处理并提交后再报告完成。"
         },
         {
           "id": "0a5e22894cb39748",
@@ -54643,7 +54711,7 @@
       ]
     },
     "desktop/src-tauri/src/scanner.rs": {
-      "codeHash": "8c60a2b00c30c634aa19f06930c1a62f50041ebb535af6283eddc846def6bd56",
+      "codeHash": "85b5beb9411d9b33ec9abc72ab1a74e9b2ef85b557f15e5b41dc0e7c5c70b0dd",
       "comments": [
         {
           "id": "af3d9107ad75c71d",
@@ -54668,315 +54736,322 @@
         },
         {
           "id": "87322210adee3c79",
-          "line": 14,
+          "line": 15,
           "kind": "line",
           "en": "/// Built-in registry shares core implementations with probe tools.",
           "zh": "/// 内置适配器注册表（与探针工具共用 core 实现）。"
         },
         {
           "id": "38111ee9182807d3",
-          "line": 85,
+          "line": 86,
           "kind": "line",
           "en": "/// Refresh enabled sources; return false when already running and retain a pending manual request for later.",
           "zh": "/// 刷新已启用来源；已运行时返回 false，手工请求保留至当前运行后执行。"
         },
         {
           "id": "a81959cad13cddf5",
-          "line": 90,
+          "line": 91,
           "kind": "line",
           "en": "/// Full recollection after clearing includes custom-scheduled sources;",
           "zh": "/// 清空任务提交后执行的全源重采（含自定义计划来源）；"
         },
         {
           "id": "5de06ae3265c839e",
-          "line": 91,
+          "line": 92,
           "kind": "line",
           "en": "/// retain the clearing flag until recollection ends.",
           "zh": "/// 清空标志保持有效直到重采结束。"
         },
         {
           "id": "c0ef64f57f921f24",
-          "line": 96,
+          "line": 127,
           "kind": "line",
           "en": "/// Filter source schedules:",
           "zh": "/// 逐源定时接线的过滤版："
         },
         {
           "id": "1713fcbe36ff39ac",
-          "line": 97,
+          "line": 128,
           "kind": "line",
           "en": "/// - include selects due instances for FixedTime/Interval triggers;",
           "zh": "/// - include（到期集合）非空：只运行这些实例（FixedTime/Interval 触发）；"
         },
         {
           "id": "f59c7af435c104d6",
-          "line": 98,
+          "line": 129,
           "kind": "line",
           "en": "/// - global automatic refresh with include=None excludes custom schedules not yet due,",
           "zh": "/// - include=None 的全局自动刷新：排除自定义计划尚未到期的实例，"
         },
         {
           "id": "0efb7e39a808f145",
-          "line": 99,
+          "line": 130,
           "kind": "line",
           "en": "///   then advances only schedules with actual completed run outcomes.",
           "zh": "/// 仅有实际完成运行结果的计划才能推进下次时间。"
         },
         {
           "id": "4fa686365f92fd1a",
-          "line": 156,
+          "line": 187,
           "kind": "line",
           "en": "// Use the user statistics timezone for daily partitions; historical UTC writes caused",
           "zh": "// 日汇总分区用用户统计时区（V04/V12：日界随用户时区；此前误用 UTC 导致"
         },
         {
           "id": "524ef83f8b8e4316",
-          "line": 157,
+          "line": 188,
           "kind": "line",
           "en": "// empty local-time queries, fixed on 2026-09-26 and recorded in M6.",
           "zh": "// UI 按本地时区查询永远为空——2026-09-26 修复，验证记录见 m6 修订）。"
         },
         {
           "id": "19dbd4333ee54508",
-          "line": 167,
+          "line": 198,
           "kind": "line",
           "en": "// Promote only verified Copilot/Qwen output roots produced by this application.",
           "zh": "// 仅提升本应用生成且已核对的 Copilot/Qwen 输出根目录。"
         },
         {
           "id": "c95d481a6430a26c",
-          "line": 168,
+          "line": 199,
           "kind": "line",
           "en": "// Other supplemental exports require separate validation.",
           "zh": "// 其他辅助导出仍需独立验证。"
         },
         {
           "id": "85657b05603a245e",
-          "line": 179,
+          "line": 210,
           "kind": "line",
           "en": "// F2 remember the pre-refresh revision; daily rows changed by collection have newer revisions.",
           "zh": "// F2：刷新前修订号——本轮采集重写的 daily_usage 行 revision 均大于它"
         },
         {
           "id": "05a4159a48844513",
-          "line": 180,
+          "line": 211,
           "kind": "line",
           "en": "// Retention can advance it again, so do not filter using equality to the final revision.",
           "zh": "// （retention 之后还会再 bump，不能用\"当前 revision\"等于过滤）。"
         },
         {
           "id": "b1822af1ec15ffd9",
-          "line": 200,
+          "line": 231,
           "kind": "line",
           "en": "// Global intervals exclude custom schedules that are not due. If loading exclusions",
           "zh": "// 全局间隔排除尚未到期的自定义计划来源；若加载排除集"
         },
         {
           "id": "4b1e9a0fbe0fc9da",
-          "line": 201,
+          "line": 232,
           "kind": "line",
           "en": "// fails, record the failure and skip this global run to preserve source scheduling,",
           "zh": "// 失败则记录失败并跳过本次全局采集，保留逐源采集节奏，"
         },
         {
           "id": "bcc355630e7b8390",
-          "line": 202,
+          "line": 233,
           "kind": "line",
           "en": "// instead of reading custom-scheduled sources at the global interval.",
           "zh": "// 不按全局间隔读取自定义计划来源。"
         },
         {
           "id": "aaf2b3432730d7ed",
-          "line": 238,
+          "line": 269,
           "kind": "line",
           "en": "// Map instances to actual outcomes before advancing their due schedules.",
           "zh": "// 逐源定时成败归属：实例 → 本轮实际运行结果（到期计划按真实结果推进）。"
         },
         {
           "id": "56bcd96a86611c46",
-          "line": 241,
+          "line": 272,
           "kind": "line",
           "en": "// Two parsing slots release the writer lock during file reads; metadata, archives and commits share one writer.",
           "zh": "// 两个解析槽在文件读取期间释放写锁；元数据、归档与提交仍用同一写者。"
         },
         {
+          "id": "7bb9ca41c589f3f8",
+          "line": 289,
+          "kind": "line",
+          "en": "// Round IDs and file visit timestamps must advance even on the same clock tick.",
+          "zh": "// 即使在同一个时钟刻度内开始下一轮，轮次 ID 和文件访问时间也须递增。"
+        },
+        {
           "id": "0a96557d9d26551a",
-          "line": 273,
+          "line": 319,
           "kind": "line",
           "en": "// Estimate progress by adapter order; completion reaches 100 percent, while per-file",
           "zh": "// 进度：按适配器序号估算（完成后百分百精确；运行中含当前适配器的"
         },
         {
           "id": "c1af93d10a15ff9a",
-          "line": 274,
+          "line": 320,
           "kind": "line",
           "en": "// progress stays inside adapters and this runner provides a coarse estimate and ETA.",
           "zh": "// 文件级进度由各适配器内部掌握，此处用粗粒度近似+ETA）。"
         },
         {
           "id": "8e24822b72058d93",
-          "line": 344,
+          "line": 397,
           "kind": "line",
           "en": "// Record success only for RunStatus::Succeeded.",
           "zh": "// 逐实例记录真实成败（RunStatus::Succeeded 才算成功）；"
         },
         {
           "id": "28e79552c5fa9ca4",
-          "line": 345,
+          "line": 398,
           "kind": "line",
           "en": "// Adapter-wide failure leaves instance outcomes absent, so their deadlines remain unchanged.",
           "zh": "// 适配器整体失败时没有实例运行结果，其下次采集时间保持不变。"
         },
         {
           "id": "a8245878a1791f96",
-          "line": 380,
+          "line": 460,
           "kind": "line",
           "en": "// Copilot premium quota comes from local copilot-user-cache.json as an account request allowance.",
           "zh": "// Copilot premium 请求额度（本机 copilot-user-cache.json；账户级请求配额，"
         },
         {
           "id": "c50a9c60b2275d26",
-          "line": 381,
+          "line": 461,
           "kind": "line",
           "en": "// Display it separately from tokens; a quota read failure does not stop other sources.",
           "zh": "// 非 token，独立展示）。采集失败只记摘要，不影响本轮其他来源。"
         },
         {
           "id": "5f3ecb4d35b839fa",
-          "line": 424,
+          "line": 504,
           "kind": "line",
           "en": "// Apply configured tiered retention after collection in one transaction.",
           "zh": "// 分级归档保留：采集后按设置执行（明细→小时→物化周期→日→周/月；单事务）。"
         },
         {
           "id": "99e15fbd286f770f",
-          "line": 471,
+          "line": 551,
           "kind": "line",
           "en": "// F2 recompute changed, unsealed daily cost rows under current pricing preferences",
           "zh": "// F2 费用回填：采集改写了当日事件（数据修订）⇒ 按当前价格设置重算"
         },
         {
           "id": "c6e4834321cf580f",
-          "line": 472,
+          "line": 552,
           "kind": "line",
           "en": "// when estimation is enabled; skip automatic backfill when disabled.",
           "zh": "// 受影响未封存日的日成本行。估算未启用时跳过（显式重算仍可用）。"
         },
         {
           "id": "6193c28a21ee5f94",
-          "line": 521,
+          "line": 601,
           "kind": "line",
           "en": "// F2 models.dev refresh runs in the background only when enabled and stale.",
           "zh": "// F2 在线刷新（models.dev）：启用且缓存过期时后台刷新一次；"
         },
         {
           "id": "6445d205474951a6",
-          "line": 522,
+          "line": 602,
           "kind": "line",
           "en": "// Failures leave operation diagnostics without blocking collection or repricing existing estimates.",
           "zh": "// 失败仅记操作日志/诊断，不阻塞采集，不改写既有估算。"
         },
         {
           "id": "22223975b56a2f9d",
-          "line": 527,
+          "line": 607,
           "kind": "line",
           "en": "// Advance next_due only for due instances with actual completed outcomes.",
           "zh": "// 仅有实际完成结果的到期实例推进 next_due。"
         },
         {
           "id": "9070619165b92ae1",
-          "line": 528,
+          "line": 608,
           "kind": "line",
           "en": "// Record running_error for a completed failure; keep unvisited/interrupted/merged deadlines unchanged.",
           "zh": "// 已完成的失败记 running_error；未访问、中断、合并的实例不推进时间。"
         },
         {
           "id": "d08f9e9b79b84874",
-          "line": 529,
+          "line": 609,
           "kind": "line",
           "en": "// Leave schedules not yet due alone; resume after missed times with one collection only.",
           "zh": "// 未到期的不动，错过时点醒来后仍只补一次）。"
         },
         {
           "id": "d67959be988f5446",
-          "line": 590,
+          "line": 670,
           "kind": "line",
           "en": "// Record selected completion counts in the operation log.",
           "zh": "// 操作日志仅记录选定的采集完成计数。"
         },
         {
           "id": "39341fd3e5e95661",
-          "line": 621,
+          "line": 701,
           "kind": "line",
           "en": "/// System triggers honor saved user settings and the same source deadlines.",
           "zh": "/// 系统触发遵循已保存的用户设置和相同逐源到期时间。"
         },
         {
           "id": "a4845997b31024a3",
-          "line": 622,
+          "line": 702,
           "kind": "line",
           "en": "/// Disabled automatic collection remains disabled even if an owned OS task could not be deleted.",
           "zh": "/// 即使本应用系统任务删除失败，停用的自动采集仍保持停用。"
         },
         {
           "id": "06c7cf0213823a59",
-          "line": 657,
+          "line": 737,
           "kind": "line",
           "en": "/// Run collection on the configured global interval; zero pauses automatic collection.",
           "zh": "/// 间隔调度循环：按设置的全局间隔触发刷新；间隔 0 = 暂停自动提取。"
         },
         {
           "id": "7fa15fc09eb00fe9",
-          "line": 658,
+          "line": 738,
           "kind": "line",
           "en": "/// After sleep/missed intervals, run one catch-up scan (V23).",
           "zh": "/// 错过时点（休眠）醒来后立即补一次扫描（V23 补扫合并语义：只补一次）。"
         },
         {
           "id": "c08c6e05906586c2",
-          "line": 662,
+          "line": 742,
           "kind": "line",
           "en": "// Start one Startup scan only when automatic collection is allowed.",
           "zh": "// 仅自动采集允许时执行一次 Startup 采集。"
         },
         {
           "id": "ff7b5987651b1ac6",
-          "line": 724,
+          "line": 804,
           "kind": "line",
           "en": "// When no global refresh runs, collect due instances under FixedTime behavior;",
           "zh": "// 逐源定时：无全局刷新在跑时，触发到期实例（FixedTime 语义；"
         },
         {
           "id": "622bc6637f6f6076",
-          "line": 725,
+          "line": 805,
           "kind": "line",
           "en": "// merge manual/global triggers through the single active refresh to avoid concurrent source reads.",
           "zh": "// 与手动/全局合并由 refresh 单飞保证，同源不并发）。"
         },
         {
           "id": "2ce900b31467cc98",
-          "line": 726,
+          "line": 806,
           "kind": "line",
           "en": "// Due-source detection failures produce diagnostics and retry next run.",
           "zh": "// 到期探测失败不静默跳过：记诊断留痕，下轮重试。"
         },
         {
           "id": "dd8b48b2128a585c",
-          "line": 758,
+          "line": 838,
           "kind": "line",
           "en": "/// Scheduling state: zero disables; settings changes reset the deadline;",
           "zh": "/// 调度状态：零表示停用，设置变化重置到期时间；"
         },
         {
           "id": "36df3824f6826de2",
-          "line": 759,
+          "line": 839,
           "kind": "line",
           "en": "/// multiple missed intervals after waking produce only one scan.",
           "zh": "/// 唤醒后错过多个间隔，也仅触发一次采集。"
         },
         {
           "id": "3fe084c76164759b",
-          "line": 1061,
+          "line": 1242,
           "kind": "line",
           "en": "// No discovered usage file means the source was unvisited, without a completed outcome.",
           "zh": "// 未发现用量文件表示该来源未访问，没有已完成的运行结果。"
@@ -56350,7 +56425,7 @@
       ]
     },
     "desktop/src/components/SettingsPanel.svelte": {
-      "codeHash": "c70dee49134e27026e78cf27798ea6b9a7caab287331229ad7f991a4c74d8b39",
+      "codeHash": "078c662cba409e92c0c4125ca62ccd8c230e0e026efc32bf63a185b80eb89940",
       "comments": [
         {
           "id": "7663cb0620896410",
@@ -56452,371 +56527,371 @@
         },
         {
           "id": "704ef0af00a72dc2",
-          "line": 189,
+          "line": 190,
           "kind": "line",
           "en": "// Update storage/UI immediately after clearing, then refresh again when recollection finishes.",
           "zh": "// 清空结果立即反映到存储统计与界面（重采完成后 done 再刷新一次）。"
         },
         {
           "id": "1e55e33294d951b7",
-          "line": 203,
+          "line": 204,
           "kind": "line",
           "en": "// Reflect clearing/recollection results; parent completion polling also refreshes data.",
           "zh": "// 存储统计与界面数据反映清空+重采结果（父级轮询结束时还会再刷一次）。"
         },
         {
           "id": "3ac190d91e7cb3f0",
-          "line": 218,
+          "line": 219,
           "kind": "line",
           "en": "// Historical ZCode DB backfill note: recovery of missing rolling-window source files.",
           "zh": "// 历史 ZCode 数据库回填说明：恢复已缺失的滚动窗口来源文件。"
         },
         {
           "id": "ded37b97405da07c",
-          "line": 220,
+          "line": 221,
           "kind": "line",
           "en": "// Aggregate exchange-package import.",
           "zh": "// 聚合交换包导入。"
         },
         {
           "id": "f58a076db1814a61",
-          "line": 225,
+          "line": 226,
           "kind": "line",
           "en": "// Logs tab: latest 200 diagnostics with manual/automatic refresh and code filtering.",
           "zh": "// 诊断日志（日志 Tab）：最近 200 条，支持手动/自动刷新 + code 过滤。"
         },
         {
           "id": "f85754fc9a642e6a",
-          "line": 230,
+          "line": 231,
           "kind": "block",
           "en": "/** Empty code selects all; otherwise pass code_filter to diagnostic_logs. */",
           "zh": "/** code 下拉过滤（'' = 全部；选中后传 code_filter 给 diagnostic_logs）。 */"
         },
         {
           "id": "f71ecbf5541bea21",
-          "line": 232,
+          "line": 233,
           "kind": "block",
           "en": "/** Extract distinct codes from unfiltered result rows for the selector. */",
           "zh": "/** code 选项列表（未过滤加载时从返回行提取 DISTINCT code）。 */"
         },
         {
           "id": "1aea8ae556bf8d63",
-          "line": 234,
+          "line": 235,
           "kind": "block",
           "en": "/** Client-only shortcut hides expired_by_retention rows. */",
           "zh": "/** 快捷开关：客户端隐藏 expired_by_retention 保留清理行。 */"
         },
         {
           "id": "cca1e6efa5d7b193",
-          "line": 238,
+          "line": 239,
           "kind": "block",
           "en": "/** Offer the retention-row shortcut when those rows exceed half the list; retain it while enabled. */",
           "zh": "/** 保留清理行占比过半时显示“隐藏保留清理”快捷按钮（已开启时保留按钮供还原）。 */"
         },
         {
           "id": "5978f8979159f9ab",
-          "line": 246,
+          "line": 247,
           "kind": "block",
           "en": "/** Common IANA timezone options, filtered by the search input. */",
           "zh": "/** 常见 IANA 时区（纯下拉选择；上方搜索框过滤长列表）。 */"
         },
         {
           "id": "eb5b317f1309029f",
-          "line": 267,
+          "line": 268,
           "kind": "line",
           "en": "// The 2026-09-26 timezone picker displays its current value as a button and opens",
           "zh": "// 时区选择（2026-09-26 改造）：默认只显示当前值的“伪 select”按钮，点击弹出"
         },
         {
           "id": "858d3b3c118f30cb",
-          "line": 268,
+          "line": 269,
           "kind": "line",
           "en": "// an absolute-positioned searchable list; selection, outside click or Esc closes it.",
           "zh": "// absolute 覆盖层（搜索框 + 过滤后的选项列表）；选择/点击外部/Esc 关闭。"
         },
         {
           "id": "bc1382a352e556b4",
-          "line": 271,
+          "line": 272,
           "kind": "block",
           "en": "/** Picker root assigned by bind:this, used to identify outside clicks. */",
           "zh": "/** 覆盖层根节点（click-outside 命中测试用；bind:this 赋值）。 */"
         },
         {
           "id": "9d271824f1cb99f7",
-          "line": 291,
+          "line": 292,
           "kind": "block",
           "en": "/** Svelte action focuses search as the picker opens and its input is inserted. */",
           "zh": "/** 覆盖层打开时聚焦搜索框（Svelte action，元素插入即执行）。 */"
         },
         {
           "id": "ab05ce2a94f0181b",
-          "line": 296,
+          "line": 297,
           "kind": "line",
           "en": "// Export query: last 30 dates, daily granularity.",
           "zh": "// 当前查询（导出用）：近 30 天日粒度。"
         },
         {
           "id": "05480236375bcc3a",
-          "line": 328,
+          "line": 329,
           "kind": "line",
           "en": "// Match backend effective_week_start: explicit settings win, zh starts Monday,",
           "zh": "// 周起始生效值（与后端 effective_week_start 同规则：显式优先；zh→周一，"
         },
         {
           "id": "654095e8551bae2b",
-          "line": 329,
+          "line": 330,
           "kind": "line",
           "en": "// en-US/CA starts Sunday, and other locales start Monday.",
           "zh": "// en-US/CA→周日，其余周一）。"
         },
         {
           "id": "a3b6686efaf95e95",
-          "line": 370,
+          "line": 371,
           "kind": "line",
           "en": "// F2 cost estimation: price snapshots and provider preferences.",
           "zh": "// ---- F2 费用估算：价格快照与供应商默认 ----"
         },
         {
           "id": "f8b6b0b21ad79e44",
-          "line": 431,
+          "line": 432,
           "kind": "line",
           "en": "// F2 models.dev refresh: status polling and manual requests.",
           "zh": "// ---- F2 在线刷新（models.dev）：状态轮询与手动刷新 ----"
         },
         {
           "id": "72bbbdc4cec685d1",
-          "line": 489,
+          "line": 490,
           "kind": "line",
           "en": "// Handle immediate completion/start failure directly rather than waiting for polling.",
           "zh": "// 极快完成（或未能启动）：直接收尾，不依赖轮询。"
         },
         {
           "id": "bcbb16bc70fe8e10",
-          "line": 508,
+          "line": 509,
           "kind": "block",
           "en": "/** Default export scopes to current user/host; load failure falls back to current values. */",
           "zh": "/** 导出过滤选项：默认勾选当前用户/当前主机（失败时多选框退化为仅当前值）。 */"
         },
         {
           "id": "a3b3357d2733a79d",
-          "line": 530,
+          "line": 531,
           "kind": "block",
           "en": "/** Parse retention days: undefined is invalid; null is empty and allowed only for lifetime yearly retention. */",
           "zh": "/** 解析单级保留天数：undefined = 非法；null = 留空（仅年允许 = 终身）。 */"
         },
         {
           "id": "bc32f59805a0a3a1",
-          "line": 539,
+          "line": 540,
           "kind": "block",
           "en": "/**\n   * Restore and autosave general defaults: zh-CN, system theme/timezone,\n   * automatic week start and 3600-second collection. Keep manual source roots because\n   * they are the user source list rather than preference defaults.\n   */",
           "zh": "/** 恢复并自动保存常规默认值：简体中文、系统主题和时区、自动每周起始日及 3600 秒采集间隔。保留手工来源根目录，因为它们是用户的来源清单，不属于偏好默认值。 */"
         },
         {
           "id": "fbd3954afcf3a8c0",
-          "line": 556,
+          "line": 557,
           "kind": "block",
           "en": "/** Restore draft retention: 7/3/90/1095/3650 days, with empty yearly for lifetime retention. */",
           "zh": "/** 归档保留页恢复默认（仅改草稿，保存后生效）：7/3/90/1095/3650 天，年 = 空（终身）。 */"
         },
         {
           "id": "b87b9337d2e2b5f0",
-          "line": 567,
+          "line": 568,
           "kind": "line",
           "en": "// Validate before IPC and detach the snapshot from edits made during the request.",
           "zh": "// 在 IPC 前校验，并将快照与请求期间继续发生的编辑分离。"
         },
         {
           "id": "e959b4885ebb4a91",
-          "line": 590,
+          "line": 591,
           "kind": "line",
           "en": "// Validated tiers have values; nullish defaults satisfy typing, and yearly null means lifetime.",
           "zh": "// 校验通过后各级必有值；?? 默认值仅满足类型要求（yearly null = 终身）。"
         },
         {
           "id": "bd822dac6f11f965",
-          "line": 643,
+          "line": 644,
           "kind": "line",
           "en": "// Reread actual system-task status after success or failure so switches show actual state.",
           "zh": "// 无论成败都重读状态，让开关回到系统真实值。"
         },
         {
           "id": "7c54f56e1cb2b7ba",
-          "line": 664,
+          "line": 665,
           "kind": "block",
           "en": "/** Use the save-dialog parent directory; the backend generates the export filename there. */",
           "zh": "/** 保存对话框路径 → 所在目录（后端在该目录下生成本次导出文件名）。 */"
         },
         {
           "id": "1cfbe028c0c8b0cd",
-          "line": 670,
+          "line": 671,
           "kind": "block",
           "en": "/**\n   * Expand multiple selections into backend scalar filters. All selected becomes null\n   * for one unfiltered package; one item stays scalar; subsets export one item at a time.\n   * Exchange filenames include timestamps to keep separate exports.\n   */",
           "zh": "/**\n   * 多选 → 后端单值过滤的展开：全部勾选 = null（不过滤，等价合并一份）；\n   * 单选 = 该值；子集多选 = 逐个值分别导出（交换包文件名含时间戳不互相覆盖）。\n   */"
         },
         {
           "id": "04193cdc7f8a08a5",
-          "line": 680,
+          "line": 681,
           "kind": "block",
           "en": "/** Export requires at least one selected user and host. */",
           "zh": "/** 至少勾选一个用户和一个主机才允许导出。 */"
         },
         {
           "id": "4926d0538f2bdb05",
-          "line": 711,
+          "line": 712,
           "kind": "line",
           "en": "// Display-summary CSV ignores user/host filters in the backend; export once.",
           "zh": "// CSV 为展示用汇总，后端不按用户/主机过滤，单次导出即可。"
         },
         {
           "id": "12bda09b715f8fe1",
-          "line": 716,
+          "line": 717,
           "kind": "line",
           "en": "// Exchange packages expand user/host combinations; all selected becomes one null filter.",
           "zh": "// 交换包：按勾选的用户 × 主机组合展开（全选合并为一份 null 过滤）。"
         },
         {
           "id": "99e4cb469e7ebea3",
-          "line": 724,
+          "line": 725,
           "kind": "line",
           "en": "// Millisecond-timestamp filenames need a 2ms delay to avoid same-millisecond overwrites.",
           "zh": "// 交换包文件名含毫秒时间戳，错开 2ms 防止同毫秒覆盖。"
         },
         {
           "id": "2f13d87897b1bd0c",
-          "line": 781,
+          "line": 782,
           "kind": "block",
           "en": "/** Display diagnostic time to seconds in the local timezone and 24-hour format. */",
           "zh": "/** 诊断日志时间：格式化到秒（本机时区，24 小时制）。 */"
         },
         {
           "id": "82ff5a7c17d87418",
-          "line": 796,
+          "line": 797,
           "kind": "line",
           "en": "// Read code synchronously to track it as an effect dependency and reload the active tab on changes.",
           "zh": "// 同步读取以建立 effect 依赖（code 过滤变化时在 Tab 内自动重查）。"
         },
         {
           "id": "3398a79c6c495079",
-          "line": 801,
+          "line": 802,
           "kind": "line",
           "en": "// Refresh code options only from unfiltered results; retain options during filtered loads.",
           "zh": "// 未过滤加载时刷新 code 选项列表（过滤加载保留旧列表供切换）。"
         },
         {
           "id": "34e033d9947aa149",
-          "line": 811,
+          "line": 812,
           "kind": "line",
           "en": "// Reload when entering logs or changing the code filter.",
           "zh": "// 进入日志 Tab 或切换 code 过滤时（重新）加载。"
         },
         {
           "id": "a85078771de662a8",
-          "line": 942,
+          "line": 943,
           "kind": "block",
           "en": "/** clear_all_data table display labels: known translation keys for core tables, raw names otherwise. */",
           "zh": "/** clear_all_data 各表名 → 展示标签（核心表用现有键；其余保留原名）。 */"
         },
         {
           "id": "e318d9cc44fcfe0d",
-          "line": 965,
+          "line": 966,
           "kind": "line",
           "en": "// A failed optional preview still opens confirmation, without a missing-file warning.",
           "zh": "// 预检尽力而为：失败不阻塞确认层（此时不展示缺失文件预警）。"
         },
         {
           "id": "ad24977d939132c1",
-          "line": 973,
+          "line": 974,
           "kind": "block",
           "en": "/** Clear all in the background with stage progress and final table counts.\n   * The command returns immediately while a worker backs up, clears and recollects.\n   * clear-all-progress updates confirmation; collection percentage appears in the header. */",
           "zh": "/** 清理全部数据 → 后台执行（确认层实时显示阶段；完成展示各表清除条目数）。\n   * 命令立即返回，清库/备份/全量重采在后台线程进行（同步执行会冻结 UI）；\n   * 进度经 clear-all-progress 事件更新确认层，重采百分比另见顶栏。 */"
         },
         {
           "id": "e8de953a7eecfbb9",
-          "line": 986,
+          "line": 987,
           "kind": "line",
           "en": "// An existing task keeps this confirmation subscribed to its stage events.",
           "zh": "// 已有任务在执行：留在确认层跟随其阶段事件。"
         },
         {
           "id": "f088993b44826652",
-          "line": 1580,
+          "line": 1581,
           "kind": "markup",
           "en": "<!-- Separate import/export sections with panel borders; export scopes do not affect import. -->",
           "zh": "<!-- 导入与导出用分隔线隔开（.panel + .panel 顶边框）；导入不受导出范围影响。 -->"
         },
         {
           "id": "cfc6fde25d545e4f",
-          "line": 1704,
+          "line": 1705,
           "kind": "block",
           "en": "/* Category navigation on the left and settings forms on the right. */",
           "zh": "/* 左侧分类导航，右侧设置表单。 */"
         },
         {
           "id": "d6ff0a300194642f",
-          "line": 1766,
+          "line": 1767,
           "kind": "block",
           "en": "/* Compact form rows: 10px gap and 140px right-aligned labels. */",
           "zh": "/* 紧凑表单行：行距 10px、标签 140px 右对齐。 */"
         },
         {
           "id": "c205c47930ff8b2c",
-          "line": 1938,
+          "line": 1939,
           "kind": "block",
           "en": "/* Timezone button opens an absolute searchable list, dismissed by outside clicks. */",
           "zh": "/* 时区选择：伪 select 按钮 + 点击展开的搜索覆盖层（absolute，点击外部关闭）。 */"
         },
         {
           "id": "0384a1524dc2d48e",
-          "line": 2018,
+          "line": 2019,
           "kind": "block",
           "en": "/* Logs toolbar and scrollable table, with seconds and monospaced values. */",
           "zh": "/* 日志 Tab：工具行 + 可滚动表格（时间到秒，mono 等宽）。 */"
         },
         {
           "id": "d340ce261d30e365",
-          "line": 2032,
+          "line": 2033,
           "kind": "block",
           "en": "/* Code filter offers all or distinct diagnostic codes. */",
           "zh": "/* code 过滤下拉（“全部” + DISTINCT code 选项）。 */"
         },
         {
           "id": "9aee0e98b9609272",
-          "line": 2095,
+          "line": 2096,
           "kind": "block",
           "en": "/* G export scopes: user/host checkbox groups, each with a select-all option. */",
           "zh": "/* 导出范围（任务 G + 多选改造）：用户/主机两组 checkbox（每组带“全选”）。 */"
         },
         {
           "id": "0b8b2f11de4144d5",
-          "line": 2176,
+          "line": 2177,
           "kind": "block",
           "en": "/* Solid red styling for destructive clear-all actions. */",
           "zh": "/* 危险操作的实心红样式（清理全部数据）。 */"
         },
         {
           "id": "5a9407dea0d55541",
-          "line": 2188,
+          "line": 2189,
           "kind": "block",
           "en": "/* Centered confirmation; Esc/cancel closes it when no operation is running. */",
           "zh": "/* 确认层：居中模态（Esc/取消关闭；执行中不可关）。 */"
         },
         {
           "id": "cf39ac9739c619ac",
-          "line": 2211,
+          "line": 2212,
           "kind": "block",
           "en": "/* Clear-all missing-file warning and secondary backup explanation. */",
           "zh": "/* 清空确认层：缺失源文件预警（危险色）与自动备份说明（弱化）。 */"
         },
         {
           "id": "41d1f5f11eb7a256",
-          "line": 2222,
+          "line": 2223,
           "kind": "block",
           "en": "/* Indeterminate background-cleanup indicator; header shows collection percentages. */",
           "zh": "/* 后台清理阶段的流动指示（不定进度；百分比语义见顶栏采集进度）。 */"
         },
         {
           "id": "645d9de5f71ba918",
-          "line": 2282,
+          "line": 2283,
           "kind": "block",
           "en": "/* Stack narrow-screen rows so 140px labels do not squeeze inputs. */",
           "zh": "/* 窄屏退化为常规堆叠，避免 140px 标签挤压输入。 */"
@@ -57673,7 +57748,7 @@
       ]
     },
     "desktop/src/lib/i18n.svelte.ts": {
-      "codeHash": "9202981f2fcfd815c79231e805f2a157137c079a25cb6a34b6745493b94fe429",
+      "codeHash": "8dd70982f7a195905f8a2aea68ad3ac0dc6d1dd3be3a6bc9d39833b5335f2c8f",
       "comments": [
         {
           "id": "a5eb07c5794fbd49",
@@ -57684,77 +57759,77 @@
         },
         {
           "id": "dad1a434d59b50b2",
-          "line": 821,
+          "line": 823,
           "kind": "block",
           "en": "/** Persisted explicit language choice; null uses system language until selected. */",
           "zh": "/** 持久保存的显式语言选择；未选择时为 null，采用系统语言。 */"
         },
         {
           "id": "3b84e2cdc927177b",
-          "line": 835,
+          "line": 837,
           "kind": "block",
           "en": "/** Translate with {name} interpolation; missing keys use default language and warn. */",
           "zh": "/** 翻译并进行 {name} 插值；缺键时采用默认语言并告警。 */"
         },
         {
           "id": "d716afd1c9eddf0a",
-          "line": 850,
+          "line": 852,
           "kind": "block",
           "en": "/** Locale-specific number grouping without changing statistical values. */",
           "zh": "/** 按语言地区分组显示数字，不改变统计值。 */"
         },
         {
           "id": "9cf671b59974b0f6",
-          "line": 861,
+          "line": 863,
           "kind": "block",
           "en": "/** Full grouped number for tooltips, such as 332,958,868. */",
           "zh": "/** 提示中显示完整分组数字，如 332,958,868。 */"
         },
         {
           "id": "49f8ca308979d349",
-          "line": 866,
+          "line": 868,
           "kind": "block",
           "en": "/** Compact-unit conversion uses one decimal, or an integer for values >=100. */",
           "zh": "/** 紧凑单位换算保留一位小数，值 ≥100 时取整。 */"
         },
         {
           "id": "46f7fde11dff1e41",
-          "line": 872,
+          "line": 874,
           "kind": "block",
           "en": "/** Compact cards/y-axes: Chinese uses 10^4/10^8/10^12 units, retaining values below 10,000;\n * other locales use Intl compact notation, including English K/M/B/T. */",
           "zh": "/** 卡片和 y 轴紧凑显示：中文使用万、亿、万亿单位，低于一万保留原值；\n * 其他语言使用 Intl 紧凑记法，包括英文 K/M/B/T。 */"
         },
         {
           "id": "f672988f0261801b",
-          "line": 892,
+          "line": 894,
           "kind": "block",
           "en": "/** Millisecond durations use one decimal for seconds and scale to minutes/hours/days; shared unit abbreviations. */",
           "zh": "/** 毫秒耗时按秒、分钟、小时、天换算；秒保留一位小数，单位缩写通用。 */"
         },
         {
           "id": "18935cecb6f45de0",
-          "line": 905,
+          "line": 907,
           "kind": "block",
           "en": "/** Percentage from a 0-1 ratio. */",
           "zh": "/** 从 0–1 比例显示百分比。 */"
         },
         {
           "id": "03880b197995e1c7",
-          "line": 911,
+          "line": 913,
           "kind": "block",
           "en": "/** Relative time, such as last successful collection. */",
           "zh": "/** 相对时间，如最近成功采集。 */"
         },
         {
           "id": "5151d8fc813a7d7b",
-          "line": 924,
+          "line": 926,
           "kind": "block",
           "en": "/** Remaining duration: seconds below 60, minutes below 3600, otherwise hours; localized units. */",
           "zh": "/** 预计剩余时长：低于 60 秒按秒，低于 3600 秒按分钟，否则按小时；单位随语言。 */"
         },
         {
           "id": "0078708927e5bc3e",
-          "line": 940,
+          "line": 942,
           "kind": "block",
           "en": "/** Readable B/KB/MB/GB/TB: raw bytes or scaled values >=100 round to integers, otherwise one decimal. */",
           "zh": "/** 易读的 B/KB/MB/GB/TB：原单位字节或换算值 ≥100 时取整，否则保留一位小数。 */"
@@ -57762,7 +57837,7 @@
       ]
     },
     "desktop/src/lib/locales.ts": {
-      "codeHash": "0d4c0cf386e1a7e6ab6f1c8bec0749fd362ebbcfe1e40935ec485033a9deca80",
+      "codeHash": "8d71bdbcefe7b042a905bd861848def66a16de280976cd8a0446a7946009f1d8",
       "comments": [
         {
           "id": "7666f59a6ae476c3",
@@ -57980,7 +58055,7 @@
       ]
     },
     "desktop/tests/browser-smoke.mjs": {
-      "codeHash": "0363a834aa1f402868a9e860cf9030f80f9375a2f742a367e3c7c1a5f50cd47b",
+      "codeHash": "5e9d1969d3b321140dfc7c83dddfae1d470c9bf17611fc0c17d8fb42bca00af6",
       "comments": [
         {
           "id": "5ba4dca837379ee2",
@@ -58033,7 +58108,7 @@
         },
         {
           "id": "c702dac0313ddbb3",
-          "line": 1131,
+          "line": 1134,
           "kind": "line",
           "en": "// Keep simulated download deadlines independent of real page-navigation latency.",
           "zh": "// 让模拟下载的完成时刻不受实际页面切换耗时影响。"

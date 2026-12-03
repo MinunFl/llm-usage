@@ -60,6 +60,53 @@ impl SourceAdapter for LegacyV4Discovery {
 }
 const NATIVE: &str = include_str!("fixtures/dsh/real-0.2.0-rc.2/session.v4.jsonl");
 const NOW: i64 = 1_800_000_000_000;
+
+#[test]
+fn native_v0_zstd_reads_packed_sequences_and_counts_only_durable_usage() {
+    let time = 1_786_674_683_448_i64;
+    let usage = json!({"inputTokens":40,"outputTokens":9,"cacheReadTokens":20,"reasoningTokens":3});
+    let rows = [
+        json!({"type":"session","version":0,"id":"legacy","createdAt":time}),
+        json!({"type":"turn/start","seq":0,"time":time,"data":{"turn":1}}),
+        json!({"type":"step/start","seq":1,"time":time,"data":{"turn":1,"step":1}}),
+        json!({"type":"reasoning-chunks","seq0":2,"time0":time,
+            "data":{"turn":1,"step":1,"index":0,"dt":[1],"texts":["",""]}}),
+        json!({"type":"assistant/chunk","seq":4,"time":time+2,
+            "data":{"turn":1,"step":1,"chunk":{"type":"usage","usage":usage}}}),
+        json!({"type":"assistant/message","seq":5,"time":time+3,"surfaceOp":"append",
+            "sourceEventSeqs":[2,3,4],"data":{"turn":1,"step":1,"usage":usage,
+            "message":{"id":"msg","role":"assistant","content":[],
+                "source":{"kind":"model","provider":"provider","model":"model"}}}}),
+        json!({"type":"step/end","seq":6,"time":time+4,"data":{"turn":1,"step":1}}),
+        json!({"type":"turn/end","seq":7,"time":time+5,"data":{"turn":1}}),
+        json!({"type":"session/end-seed","seq":8,"time":time+6,"data":{}}),
+    ];
+    let dir = TempDir::new("dsh-native-v0");
+    let (ctx, v4_path) = carrier(&dir, NATIVE.as_bytes(), true);
+    let path = v4_path.with_file_name("session.jsonl.zstd");
+    std::fs::remove_file(v4_path).unwrap();
+    // Native zstd persistence can append frames independently.
+    let mut bytes = zstd::stream::encode_all(encode(&rows[..1]).as_bytes(), 3).unwrap();
+    bytes.extend(zstd::stream::encode_all(encode(&rows[1..]).as_bytes(), 3).unwrap());
+    std::fs::write(&path, bytes).unwrap();
+    let (_db, s) = temp_storage("dsh-native-v0");
+    run(&s, &ctx, "v0-first");
+    run(&s, &ctx, "v0-repeat");
+    assert_eq!(count(&s, "SELECT COUNT(*) FROM usage_events"), 1);
+    assert_eq!(count(&s, "SELECT COUNT(*) FROM usage_events WHERE schema_version='dsh-session-v0' AND input_uncached=40 AND input_total=60 AND output_total=9 AND output_reasoning=3 AND total_tokens=69"), 1);
+
+    let (_db, bad) = temp_storage("dsh-native-v0-bad");
+    let mut malformed = rows;
+    malformed[3]["data"]["dt"] = json!([]);
+    std::fs::write(
+        &path,
+        zstd::stream::encode_all(encode(&malformed).as_bytes(), 3).unwrap(),
+    )
+    .unwrap();
+    run(&bad, &ctx, "v0-bad-run");
+    assert_eq!(count(&bad, "SELECT COUNT(*) FROM usage_events"), 0);
+    assert_eq!(count(&bad, "SELECT COUNT(*) FROM ingestion_checkpoints"), 0);
+}
 fn rows() -> Vec<Value> {
     NATIVE
         .lines()

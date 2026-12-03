@@ -1830,12 +1830,12 @@ fn run_clear_all_job(state: &Arc<AppState>, app: &tauri::AppHandle) -> Result<()
             "backup": backup_path,
         }),
     );
-    // Reset cursors request a full collection; the top bar polls refresh progress.
+    // Wait for every committed collection window before reporting completion.
     let _ = tauri_event(app, serde_json::json!({ "phase": "rescan" }));
-    let rescan_started = crate::scanner::run_refresh_after_clear(state);
+    crate::scanner::run_refresh_after_clear(state)?;
     let _ = tauri_event(
         app,
-        serde_json::json!({ "phase": "done", "rescan_started": rescan_started }),
+        serde_json::json!({ "phase": "done", "rescan_started": true }),
     );
     Ok(())
 }

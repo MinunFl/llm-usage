@@ -741,6 +741,8 @@ pub struct SourceRunReport {
     pub reconciliations: Vec<Reconciliation>,
     pub finish: RunStatus,
     pub error: Option<String>,
+    /// A budget stop with a committed cursor change can continue from that position.
+    pub can_resume: bool,
 }
 
 /// Discover and detect/scan each file, then commit the instance in one transaction (V12).
@@ -1130,6 +1132,7 @@ pub fn run_adapter_scan_filtered_access<S: StorageAccess>(
             reconciliations: Vec::new(),
             finish: RunStatus::Succeeded,
             error: None,
+            can_resume: false,
         };
         if control.interrupted() {
             report.finish = RunStatus::Interrupted;
@@ -1321,6 +1324,8 @@ pub fn run_adapter_scan_filtered_access<S: StorageAccess>(
         let mut aggregates: Vec<crate::aggregates::SourceAggregateInput> = Vec::new();
         let mut file_updates = Vec::new();
         let mut any_scanned = false;
+        let mut cursor_advanced = false;
+        let mut budget_exhausted = false;
         for path in &files {
             let enabled = access.with_storage(|storage| {
                 Ok(storage.conn().query_row(
@@ -1345,6 +1350,7 @@ pub fn run_adapter_scan_filtered_access<S: StorageAccess>(
             if let Some(budget) = config.limits.jsonl.time_budget {
                 let remaining = budget.saturating_sub(source_started.elapsed());
                 if remaining.is_zero() {
+                    budget_exhausted = true;
                     report.finish = RunStatus::Interrupted;
                     report.error = Some(
                         "source_time_budget_exhausted; remaining files retained for the next scan"
@@ -1377,11 +1383,13 @@ pub fn run_adapter_scan_filtered_access<S: StorageAccess>(
                 control,
             );
             match file_report {
-                Ok((fr, scanned)) => {
+                Ok((fr, scanned, advanced)) => {
                     any_scanned |= scanned;
+                    cursor_advanced |= advanced;
                     let incomplete = fr.status == ScanStatus::BudgetExhausted.as_str();
                     report.files.push(fr);
                     if incomplete {
+                        budget_exhausted = true;
                         report.finish = RunStatus::Interrupted;
                         report.error = Some(
                             "source_window_budget_exhausted; complete lines retained for next scan"
@@ -1395,6 +1403,7 @@ pub fn run_adapter_scan_filtered_access<S: StorageAccess>(
                         .time_budget
                         .is_some_and(|budget| source_started.elapsed() >= budget)
                     {
+                        budget_exhausted = true;
                         report.finish = RunStatus::Interrupted;
                         report.error = Some(
                             "source_time_budget_exhausted; confirmed events and cursor retained"
@@ -1404,6 +1413,8 @@ pub fn run_adapter_scan_filtered_access<S: StorageAccess>(
                     }
                 }
                 Err(e @ CoreError::Interrupted(_)) => {
+                    budget_exhausted =
+                        matches!(e, CoreError::Interrupted("source_time_budget_exhausted"));
                     report.finish = RunStatus::Interrupted;
                     report.error = Some(e.to_string());
                     break;
@@ -1462,7 +1473,10 @@ pub fn run_adapter_scan_filtered_access<S: StorageAccess>(
                 Ok::<_, CoreError>(outcome)
             });
             match committed {
-                Ok(outcome) => report.outcome = Some(outcome),
+                Ok(outcome) => {
+                    report.outcome = Some(outcome);
+                    report.can_resume = budget_exhausted && cursor_advanced;
+                }
                 Err(e) => {
                     let e = super::run_policy::check().err().unwrap_or(e);
                     report.finish = if matches!(e, CoreError::Interrupted(_)) {
@@ -1525,7 +1539,7 @@ struct PreparedFile {
 }
 
 /// Register one file, check continuity, detect when needed, scan and collect batch results.
-/// Return the file report and whether an actual read occurred.
+/// Return the report, whether the file was scanned, and whether its cursor advanced in the batch.
 #[allow(clippy::too_many_arguments)]
 fn scan_one_file<S: StorageAccess>(
     access: &S,
@@ -1538,7 +1552,7 @@ fn scan_one_file<S: StorageAccess>(
     reconciliations: &mut Vec<Reconciliation>,
     file_updates: &mut Vec<SourceFileRow>,
     control: &RunControl<'_>,
-) -> Result<(FileReport, bool), CoreError> {
+) -> Result<(FileReport, bool, bool), CoreError> {
     let file_started = std::time::Instant::now();
     let _file_scope = super::run_policy::enter(
         config
@@ -1757,7 +1771,7 @@ fn scan_one_file<S: StorageAccess>(
         mut detect_basis,
     } = match prepared {
         FilePreparation::NeedsDetection => unreachable!(),
-        FilePreparation::Skipped(report, scanned) => return Ok((report, scanned)),
+        FilePreparation::Skipped(report, scanned) => return Ok((report, scanned, false)),
         FilePreparation::Read(prepared) => *prepared,
     };
     let file_id = target.file_id.clone();
@@ -1839,6 +1853,7 @@ fn scan_one_file<S: StorageAccess>(
         batch
             .diagnostics
             .extend(outcome.diagnostics.iter().cloned());
+        let mut cursor_advanced = false;
         if !fallback_failed && (outcome.cursor.is_some() || outcome.parse_context.is_some()) {
             let mut cursor_value = outcome.cursor.clone();
             if adapter.rotate_file_windows() {
@@ -1853,6 +1868,7 @@ fn scan_one_file<S: StorageAccess>(
                     );
                 }
             }
+            cursor_advanced = cursor_value.is_some() && cursor_value != stored.cursor;
             batch.checkpoints.push(CheckpointUpdate {
                 scope_key: row.file_identity.clone(),
                 cursor_value,
@@ -1911,6 +1927,7 @@ fn scan_one_file<S: StorageAccess>(
                 diagnostics: outcome.diagnostics.len() as u64,
             },
             true,
+            cursor_advanced,
         ))
     })
 }
