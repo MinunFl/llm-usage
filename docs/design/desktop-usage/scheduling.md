@@ -69,6 +69,13 @@ Complete lines can commit; remainder marked interrupted, source schedule stays d
 uses at most half the remaining per-file time to leave parsing/commit time. Pause/expiry
 rolls back unaccepted batches. Newline searches examine newly read bytes only.
 
+During recollection after clearing, a source read deadline stops parsing. Completed reads
+can still commit their events and cursors in one transaction, subject to cancellation and source
+enablement checks. Later passes skip completed files and resume incomplete windows from committed
+cursors. A budget stop without progress leaves recollection incomplete. Failures during quota
+collection, retention, cost recomputation, or global deadline updates remain in the refresh report.
+The recollection result depends on whether the source reads completed.
+
 Codex first visits files previously read to EOF whose size or known modification time has changed.
 Persist the EOF marker with the cursor, including EOF with an unfinished final JSONL line;
 an appended newline can then complete that record promptly. Old cursors without the marker

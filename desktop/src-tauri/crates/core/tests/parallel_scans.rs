@@ -117,6 +117,85 @@ fn wait(gate: &Arc<(Mutex<bool>, Condvar)>) {
 }
 
 #[test]
+fn recollection_commits_completed_files_on_deadline_and_skips_them_next_pass() {
+    let (_db, db) = temp_storage("recollection-timeout");
+    let storage = Mutex::new(db);
+    let dir = TempDir::new("recollection-files");
+    for id in ["first", "second", "third"] {
+        let at = "2026-12-01T12:00:00Z";
+        let header = serde_json::json!({"timestamp": at, "type": "session_meta", "payload": {
+            "id": id, "timestamp": at, "cli_version": "0.171.0-alpha.13.2"
+        }});
+        let call = serde_json::json!({"timestamp": at, "type": "token_usage_record", "payload": {
+            "thread_id": id, "response_id": id, "usage": {"input_tokens": 8, "cached_input_tokens": 0,
+                "cache_write_input_tokens": 0, "output_tokens": 2, "reasoning_output_tokens": 0, "total_tokens": 10}
+        }});
+        codex_root_with_file(
+            &dir,
+            &format!("rollout-{id}.jsonl"),
+            format!("{header}\n{call}\n").as_bytes(),
+        );
+    }
+    let context = DiscoverContext {
+        home_dir: None,
+        env: Default::default(),
+        manual_roots: vec![dir.path().to_path_buf()],
+    };
+    let calls = Arc::new(AtomicUsize::new(0));
+    let adapter = Adapter {
+        id: "test-recollection",
+        inner: CodexAdapter::new(),
+        action: Arc::new({
+            let calls = calls.clone();
+            move || {
+                if calls.fetch_add(1, Ordering::SeqCst) % 2 == 1 {
+                    loop {
+                        run_policy::check()?;
+                        std::thread::sleep(Duration::from_millis(1));
+                    }
+                }
+                Ok(())
+            }
+        }),
+    };
+    let recollection = RecollectionProgress::default();
+    for pass in 1..=3 {
+        let mut request = request(&adapter, &context, pass);
+        request.config.trigger = TriggerKind::Manual;
+        request.config.limits.jsonl.time_budget = Some(Duration::from_secs(1));
+        let reports = run_adapter_scans_parallel_with_progress(
+            &storage,
+            &[request],
+            None,
+            Arc::new(|| true),
+            None,
+            Some(&recollection),
+        )
+        .pop()
+        .unwrap()
+        .unwrap();
+        assert_eq!(reports.len(), 1);
+        let report = &reports[0];
+        assert_eq!(report.files.len(), 1);
+        assert_eq!(report.can_resume, pass < 3);
+        if pass < 3 {
+            assert_eq!(report.finish, RunStatus::Interrupted);
+            assert!(report
+                .error
+                .as_deref()
+                .unwrap()
+                .contains("scan_time_budget_exhausted"));
+        } else {
+            assert_eq!(report.finish, RunStatus::Succeeded);
+        }
+        assert_eq!(report.outcome.as_ref().unwrap().added, 1);
+        assert_eq!(count(&storage, "usage_events"), pass as i64);
+        assert_eq!(count(&storage, "ingestion_checkpoints"), pass as i64);
+    }
+    assert_eq!(calls.load(Ordering::SeqCst), 5);
+}
+
+#[test]
 fn two_parsers_release_writer_and_preserve_all_commits() {
     let (_db, db) = temp_storage("parallel-two");
     let storage = Arc::new(Mutex::new(db));

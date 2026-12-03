@@ -741,7 +741,7 @@ pub struct SourceRunReport {
     pub reconciliations: Vec<Reconciliation>,
     pub finish: RunStatus,
     pub error: Option<String>,
-    /// A budget stop with a committed cursor change can continue from that position.
+    /// A budget stop with confirmed progress can continue in another pass.
     pub can_resume: bool,
 }
 
@@ -855,6 +855,11 @@ pub struct ParallelScanRequest<'a> {
     pub filter: InstanceFilter,
 }
 
+#[derive(Default)]
+pub struct RecollectionProgress {
+    completed_files: std::sync::Mutex<std::collections::BTreeMap<String, BTreeSet<String>>>,
+}
+
 struct RootAdapter<'a> {
     adapter: &'a dyn SourceAdapter,
     root: DiscoveredRoot,
@@ -923,6 +928,24 @@ pub fn run_adapter_scans_parallel<S: StorageAccess + Sync>(
     allowed: super::run_policy::Allowed,
     instance_allowed: Option<super::run_policy::InstanceAllowed>,
 ) -> Vec<Result<Vec<SourceRunReport>, CoreError>> {
+    run_adapter_scans_parallel_with_progress(
+        access,
+        requests,
+        deadline,
+        allowed,
+        instance_allowed,
+        None,
+    )
+}
+
+pub fn run_adapter_scans_parallel_with_progress<S: StorageAccess + Sync>(
+    access: &S,
+    requests: &[ParallelScanRequest<'_>],
+    deadline: Option<std::time::Instant>,
+    allowed: super::run_policy::Allowed,
+    instance_allowed: Option<super::run_policy::InstanceAllowed>,
+    recollection: Option<&RecollectionProgress>,
+) -> Vec<Result<Vec<SourceRunReport>, CoreError>> {
     let _discovery = super::run_policy::enter(deadline, Some(allowed.clone()));
     let mut work = Vec::new();
     for (index, request) in requests.iter().enumerate() {
@@ -982,7 +1005,7 @@ pub fn run_adapter_scans_parallel<S: StorageAccess + Sync>(
                                 ),
                                 ..request.config.clone()
                             };
-                            let result = run_adapter_scan_filtered_access(
+                            let result = run_adapter_scan_filtered_access_with_progress(
                                 access,
                                 adapter,
                                 &request.context,
@@ -992,6 +1015,7 @@ pub fn run_adapter_scans_parallel<S: StorageAccess + Sync>(
                                     deadline,
                                     allowed: allowed.as_ref(),
                                 },
+                                recollection,
                             );
                             results.push((*index, *root_index, result));
                         }
@@ -1071,6 +1095,20 @@ pub fn run_adapter_scan_filtered_access<S: StorageAccess>(
     config: &RunConfig,
     filter: &InstanceFilter,
     control: &RunControl<'_>,
+) -> Result<Vec<SourceRunReport>, CoreError> {
+    run_adapter_scan_filtered_access_with_progress(
+        access, adapter, ctx, config, filter, control, None,
+    )
+}
+
+fn run_adapter_scan_filtered_access_with_progress<S: StorageAccess>(
+    access: &S,
+    adapter: &dyn SourceAdapter,
+    ctx: &DiscoverContext,
+    config: &RunConfig,
+    filter: &InstanceFilter,
+    control: &RunControl<'_>,
+    recollection: Option<&RecollectionProgress>,
 ) -> Result<Vec<SourceRunReport>, CoreError> {
     let disabled: BTreeSet<String> = access.with_storage(|storage| {
         let mut stmt = storage
@@ -1202,14 +1240,15 @@ pub fn run_adapter_scan_filtered_access<S: StorageAccess>(
             continue;
         }
         let source_started = std::time::Instant::now();
-        let _source_scope = super::run_policy::enter_source(
-            &instance_id,
+        let _source_scope = super::run_policy::enter_source(&instance_id, None);
+        let mut read_scope = Some(super::run_policy::enter(
             config
                 .limits
                 .jsonl
                 .time_budget
                 .map(|budget| source_started + budget),
-        );
+            None,
+        ));
         if config
             .limits
             .jsonl
@@ -1232,6 +1271,12 @@ pub fn run_adapter_scan_filtered_access<S: StorageAccess>(
             continue;
         }
         let mut files = root.files.clone();
+        if let Some(recollection) = recollection {
+            let completed = recollection.completed_files.lock().unwrap();
+            if let Some(completed) = completed.get(&instance_id) {
+                files.retain(|path| !completed.contains(&normalize_path(path)));
+            }
+        }
         let archive = access
             .with_storage(|storage| {
                 super::run_policy::check()?;
@@ -1248,7 +1293,7 @@ pub fn run_adapter_scan_filtered_access<S: StorageAccess>(
                 if archive.is_none() && adapter.rotate_file_windows() {
                     // Preparation failures and cancellation finish the run just
                     // like archive failures, without leaving a running job behind.
-                    files = files_in_scan_order(storage, &instance_id, &root.files)?;
+                    files = files_in_scan_order(storage, &instance_id, &files)?;
                 }
                 Ok(archive)
             })
@@ -1370,6 +1415,7 @@ pub fn run_adapter_scan_filtered_access<S: StorageAccess>(
                         .map_or(remaining, |budget| budget.min(remaining)),
                 );
             }
+            let diagnostic_count = batch.diagnostics.len();
             let file_report = scan_one_file(
                 access,
                 adapter,
@@ -1413,8 +1459,15 @@ pub fn run_adapter_scan_filtered_access<S: StorageAccess>(
                     }
                 }
                 Err(e @ CoreError::Interrupted(_)) => {
-                    budget_exhausted =
-                        matches!(e, CoreError::Interrupted("source_time_budget_exhausted"));
+                    budget_exhausted = matches!(
+                        e,
+                        CoreError::Interrupted(
+                            "source_time_budget_exhausted" | "scan_time_budget_exhausted"
+                        )
+                    ) && !control.interrupted();
+                    if recollection.is_some() && budget_exhausted {
+                        batch.diagnostics.truncate(diagnostic_count);
+                    }
                     report.finish = RunStatus::Interrupted;
                     report.error = Some(e.to_string());
                     break;
@@ -1439,9 +1492,14 @@ pub fn run_adapter_scan_filtered_access<S: StorageAccess>(
             report.error =
                 Some("automatic_scan_paused_or_round_deadline; confirmed events retained".into());
         }
+        if recollection.is_some() {
+            // Commit accepted files beyond the read deadline under the original cancellation controls.
+            drop(read_scope.take());
+        }
         // Skip commits when no file changed; unchanged scans do not advance the data revision.
         if any_scanned || !batch.events.is_empty() || !batch.checkpoints.is_empty() {
             let committed = access.with_storage(|storage| {
+                control.check()?;
                 super::run_policy::check()?;
                 if !storage.conn().query_row(
                     "SELECT enabled FROM source_instances WHERE instance_id=?1",
@@ -1468,6 +1526,7 @@ pub fn run_adapter_scan_filtered_access<S: StorageAccess>(
                     )?;
                 }
                 outcome.data_revision = storage.data_revision()?;
+                control.check()?;
                 super::run_policy::check()?;
                 tx.commit()?;
                 Ok::<_, CoreError>(outcome)
@@ -1475,7 +1534,6 @@ pub fn run_adapter_scan_filtered_access<S: StorageAccess>(
             match committed {
                 Ok(outcome) => {
                     report.outcome = Some(outcome);
-                    report.can_resume = budget_exhausted && cursor_advanced;
                 }
                 Err(e) => {
                     let e = super::run_policy::check().err().unwrap_or(e);
@@ -1498,6 +1556,22 @@ pub fn run_adapter_scan_filtered_access<S: StorageAccess>(
                     reports.push(report);
                     continue;
                 }
+            }
+        }
+        if budget_exhausted && !control.interrupted() {
+            report.can_resume = cursor_advanced;
+            if let Some(recollection) = recollection {
+                let mut completed = recollection.completed_files.lock().unwrap();
+                let completed = completed.entry(instance_id).or_default();
+                let before = completed.len();
+                completed.extend(
+                    report
+                        .files
+                        .iter()
+                        .filter(|file| file.status != ScanStatus::BudgetExhausted.as_str())
+                        .map(|file| file.file_id.clone()),
+                );
+                report.can_resume |= completed.len() > before;
             }
         }
         let stats = report

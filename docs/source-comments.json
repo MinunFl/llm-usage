@@ -11380,7 +11380,7 @@
       ]
     },
     "desktop/src-tauri/crates/core/src/adapters/framework.rs": {
-      "codeHash": "8bd544c4e5779c83f6a1885c6d0eae58c2779000fd9b7804a2ec99c2905f7271",
+      "codeHash": "d32b78c1ea23537a279323eb49e8de849a8033faade7bd42a6be38c3e51b41b0",
       "comments": [
         {
           "id": "e7ed0434fb68aedc",
@@ -12062,11 +12062,11 @@
           "zh": "/// 逐实例运行报告。"
         },
         {
-          "id": "9c12c16b3b3325d6",
+          "id": "97aba2db6baf39dd",
           "line": 744,
           "kind": "line",
-          "en": "/// A budget stop with a committed cursor change can continue from that position.",
-          "zh": "/// 达到扫描上限且已提交新的游标时，可从该位置继续。"
+          "en": "/// A budget stop with confirmed progress can continue in another pass.",
+          "zh": "/// 达到上限但已有确认进度时，可在下一轮续采。"
         },
         {
           "id": "6fbb96a9f3446074",
@@ -12154,161 +12154,168 @@
         },
         {
           "id": "f3fa767c7b31f833",
-          "line": 918,
+          "line": 923,
           "kind": "line",
           "en": "/// Two source-instance slots, one existing writer; results retain request/root order.",
           "zh": "/// 两个来源实例可并行解析，共用现有写入器；结果保留请求和根目录顺序。"
         },
         {
           "id": "175e462dc31a22e2",
-          "line": 1013,
+          "line": 1037,
           "kind": "line",
           "en": "// A worker panic may leave a running job; normal Storage recovery handles it.",
           "zh": "// 工作线程 panic 可能留下运行中的任务；由 Storage 的常规恢复处理。"
         },
         {
           "id": "199054fc86dbcaf7",
-          "line": 1066,
+          "line": 1090,
           "kind": "line",
           "en": "/// Metadata and commits share the existing writer; source parsing holds no writer lock.",
           "zh": "/// 元数据处理和提交共用现有写入器；来源解析不持有写入锁。"
         },
         {
           "id": "cae6d76672a75006",
-          "line": 1088,
+          "line": 1126,
           "kind": "line",
           "en": "// Deduplicate environment/default/manual roots; normalize Windows case aliases first.",
           "zh": "// 根去重（环境覆盖/默认/手工可能指向同一目录；Windows 大小写别名先归一）。"
         },
         {
           "id": "d21394a0a2e0e5ef",
-          "line": 1119,
+          "line": 1157,
           "kind": "line",
           "en": "// Archive adapters use an empty file list and perform their own detection.",
           "zh": "// 归档适配器使用空文件列表，自行完成格式探测。"
         },
         {
           "id": "bac97781806969ca",
-          "line": 1199,
+          "line": 1237,
           "kind": "line",
           "en": "// A merged request performed no scan here; do not report it as completed.",
           "zh": "// 本次未执行扫描；不能把合并请求报告为已成功完成。"
         },
         {
           "id": "5dde7288e8077ed8",
-          "line": 1249,
+          "line": 1294,
           "kind": "line",
           "en": "// Preparation failures and cancellation finish the run just",
           "zh": "// 准备失败和取消均应结束本次运行，"
         },
         {
           "id": "57b3ae77e44f2296",
-          "line": 1250,
+          "line": 1295,
           "kind": "line",
           "en": "// like archive failures, without leaving a running job behind.",
           "zh": "// 与归档失败一致，避免留下运行中的任务。"
         },
         {
+          "id": "ebd480bdd196b9a7",
+          "line": 1496,
+          "kind": "line",
+          "en": "// Commit accepted files beyond the read deadline under the original cancellation controls.",
+          "zh": "// 读取期限耗尽后，沿用原有的取消控制来提交已确认文件。"
+        },
+        {
           "id": "438624318f5ed045",
-          "line": 1442,
+          "line": 1499,
           "kind": "line",
           "en": "// Skip commits when no file changed; unchanged scans do not advance the data revision.",
           "zh": "// 无任何文件变化时跳过提交（无变化扫描不推进修订号）。"
         },
         {
           "id": "fabc00fa613e0cb1",
-          "line": 1460,
+          "line": 1518,
           "kind": "line",
           "en": "// Commit native aggregates with events and cursors; any failure permits a complete replay.",
           "zh": "// 原生汇总与事件、游标一起提交；任一失败均可完整重放。"
         },
         {
           "id": "089e13456a9d10f0",
-          "line": 1541,
+          "line": 1615,
           "kind": "line",
           "en": "/// Register one file, check continuity, detect when needed, scan and collect batch results.",
           "zh": "/// 注册单个文件、检查续读状态，按需探测后增量读取并收集批次结果。"
         },
         {
           "id": "e1ca6d2992905f84",
-          "line": 1542,
+          "line": 1616,
           "kind": "line",
           "en": "/// Return the report, whether the file was scanned, and whether its cursor advanced in the batch.",
           "zh": "/// 返回报告、文件是否已扫描，以及本批次是否推进了文件游标。"
         },
         {
           "id": "3ee4c9451471341c",
-          "line": 1590,
+          "line": 1664,
           "kind": "line",
           "en": "// After a path miss, check file identity; renaming the same stream does not create a new file.",
           "zh": "// 注册/改名探测：路径未命中时按身份命中（同一内容流改名不算新文件）。"
         },
         {
           "id": "02528c8dd91c4214",
-          "line": 1625,
+          "line": 1699,
           "kind": "line",
           "en": "// Skip unchanged files whose bytes are fully consumed and continuity is intact.",
           "zh": "// 文件字节已全部读取且续读状态连续时，跳过未变化文件。"
         },
         {
           "id": "9d0c2e91509c108c",
-          "line": 1647,
+          "line": 1721,
           "kind": "line",
           "en": "// Detect again on first scan/rescan; restrict verified incompatible versions and unknown formats (V17).",
           "zh": "// 首次或重扫时重新探测格式；已确认不兼容的版本与未知格式 fail closed（V17），"
         },
         {
           "id": "198b859d7d61f323",
-          "line": 1648,
+          "line": 1722,
           "kind": "line",
           "en": "// Unknown/missing versions use the latest registered Agent reader and retain compatibility metadata.",
           "zh": "// 未知/缺失版本按该 Agent 注册表选择最新内置解析器并带兼容标记。"
         },
         {
           "id": "616f191a375ddba7",
-          "line": 1796,
+          "line": 1870,
           "kind": "line",
           "en": "// File error isolation must not classify cancellation or another control stop as invalid data.",
           "zh": "// 文件错误隔离不能把取消或其他控制性停止判为数据错误。"
         },
         {
           "id": "54161423f8c8db7d",
-          "line": 1824,
+          "line": 1898,
           "kind": "line",
           "en": "// V30 fallback with structural diagnostics and no events/valid exclusive aggregate is incompatible.",
           "zh": "// 未知版本兼容尝试（V30）：无事件或独立有效累计行且带结构诊断 ⇒ 不兼容。"
         },
         {
           "id": "9f7386b606dcd1c5",
-          "line": 1825,
+          "line": 1899,
           "kind": "line",
           "en": "// Duplicate/OverlapUnknown reconciliation snapshots do not establish valid usage, such as old Codex without calls.",
           "zh": "// Duplicate/OverlapUnknown 对账快照不能替代有效的用量记录，如缺少逐次记录的旧 Codex。"
         },
         {
           "id": "07e4d297d19a4f7b",
-          "line": 1826,
+          "line": 1900,
           "kind": "line",
           "en": "// Keep prior results without new cursors/aggregates; retry after a parser update or explicit rescan.",
           "zh": "// 保留旧结果、不提交事件/游标/聚合；下轮解析器更新或显式重扫可重新尝试。"
         },
         {
           "id": "970b8f6a24b72d08",
-          "line": 1864,
+          "line": 1938,
           "kind": "line",
           "en": "// EOF may leave an incomplete last line; a later append must still get priority.",
           "zh": "// 读到文件末尾时最后一行可能尚未写完，后续追加仍应优先读取。"
         },
         {
           "id": "9422581303f5f5e3",
-          "line": 1935,
+          "line": 2009,
           "kind": "line",
           "en": "/// Detection JSON in source_files.format_status (v3): selected metadata fields, without message content.",
           "zh": "/// source_files.format_status（v3）的探测 JSON，仅含选定元数据，不含正文。"
         },
         {
           "id": "8c2e0b42d3403f51",
-          "line": 1962,
+          "line": 2036,
           "kind": "line",
           "en": "/// File-stream identity: creation time and sampled prefix fingerprint/length, independent of path.",
           "zh": "/// 文件内容流身份：创建时间 + 首采样指纹（追加稳定，不依赖路径）。"
@@ -40700,7 +40707,7 @@
       ]
     },
     "desktop/src-tauri/crates/core/tests/codex_contract.rs": {
-      "codeHash": "997f2290d6b019c1d62b100edb4d2e8961124e9d05c2b370a9d5bb5533a567aa",
+      "codeHash": "098752e95873924c8027f21dc035fc3fe1e2b35b1360f70d27dbd4ab88b97d20",
       "comments": [
         {
           "id": "168caec2d318e3bf",
@@ -40858,21 +40865,21 @@
         },
         {
           "id": "d1481562b2d13189",
-          "line": 397,
+          "line": 398,
           "kind": "line",
           "en": "// All eight field-capability entries must exist.",
           "zh": "// 字段能力八项齐全。"
         },
         {
           "id": "02ce580470056607",
-          "line": 431,
+          "line": 432,
           "kind": "line",
           "en": "// Persist structured capabilities in source_instances.capabilities.",
           "zh": "// 能力声明可落库（source_instances.capabilities）。"
         },
         {
           "id": "c164e4b460ee3b11",
-          "line": 505,
+          "line": 506,
           "kind": "line",
           "en": "// Lookup by file identity returns the existing row and its stored path.",
           "zh": "// 按文件身份查询，可取得现有记录及其保存的路径。"
@@ -47979,7 +47986,7 @@
       ]
     },
     "desktop/src-tauri/crates/core/tests/parallel_scans.rs": {
-      "codeHash": "4f5f9b5ebdcf358c5a614585cdce9030cc4438c7ec87e5283e63d90c5ee6ed4b",
+      "codeHash": "dd65fb9331d8fae0672a19ed179f10faedbeb7614c6161bc891deedfbc23964a",
       "comments": [
         {
           "id": "494ae0526d706e0b",
@@ -47990,7 +47997,7 @@
         },
         {
           "id": "6af8360026c76a7b",
-          "line": 236,
+          "line": 315,
           "kind": "line",
           "en": "// Observe the merge while the owner is still parsing.",
           "zh": "// 在拥有者仍解析时观察合并结果。"
@@ -54711,7 +54718,7 @@
       ]
     },
     "desktop/src-tauri/src/scanner.rs": {
-      "codeHash": "85b5beb9411d9b33ec9abc72ab1a74e9b2ef85b557f15e5b41dc0e7c5c70b0dd",
+      "codeHash": "83f3ac63e8a41919cb52015ccdb5c899d7c9c4a5f53614f09bf57e4075256535",
       "comments": [
         {
           "id": "af3d9107ad75c71d",
@@ -54764,231 +54771,231 @@
         },
         {
           "id": "c0ef64f57f921f24",
-          "line": 127,
+          "line": 116,
           "kind": "line",
           "en": "/// Filter source schedules:",
           "zh": "/// 逐源定时接线的过滤版："
         },
         {
           "id": "1713fcbe36ff39ac",
-          "line": 128,
+          "line": 117,
           "kind": "line",
           "en": "/// - include selects due instances for FixedTime/Interval triggers;",
           "zh": "/// - include（到期集合）非空：只运行这些实例（FixedTime/Interval 触发）；"
         },
         {
           "id": "f59c7af435c104d6",
-          "line": 129,
+          "line": 118,
           "kind": "line",
           "en": "/// - global automatic refresh with include=None excludes custom schedules not yet due,",
           "zh": "/// - include=None 的全局自动刷新：排除自定义计划尚未到期的实例，"
         },
         {
           "id": "0efb7e39a808f145",
-          "line": 130,
+          "line": 119,
           "kind": "line",
           "en": "///   then advances only schedules with actual completed run outcomes.",
           "zh": "/// 仅有实际完成运行结果的计划才能推进下次时间。"
         },
         {
           "id": "4fa686365f92fd1a",
-          "line": 187,
+          "line": 175,
           "kind": "line",
           "en": "// Use the user statistics timezone for daily partitions; historical UTC writes caused",
           "zh": "// 日汇总分区用用户统计时区（V04/V12：日界随用户时区；此前误用 UTC 导致"
         },
         {
           "id": "524ef83f8b8e4316",
-          "line": 188,
+          "line": 176,
           "kind": "line",
           "en": "// empty local-time queries, fixed on 2026-09-26 and recorded in M6.",
           "zh": "// UI 按本地时区查询永远为空——2026-09-26 修复，验证记录见 m6 修订）。"
         },
         {
           "id": "19dbd4333ee54508",
-          "line": 198,
+          "line": 186,
           "kind": "line",
           "en": "// Promote only verified Copilot/Qwen output roots produced by this application.",
           "zh": "// 仅提升本应用生成且已核对的 Copilot/Qwen 输出根目录。"
         },
         {
           "id": "c95d481a6430a26c",
-          "line": 199,
+          "line": 187,
           "kind": "line",
           "en": "// Other supplemental exports require separate validation.",
           "zh": "// 其他辅助导出仍需独立验证。"
         },
         {
           "id": "85657b05603a245e",
-          "line": 210,
+          "line": 198,
           "kind": "line",
           "en": "// F2 remember the pre-refresh revision; daily rows changed by collection have newer revisions.",
           "zh": "// F2：刷新前修订号——本轮采集重写的 daily_usage 行 revision 均大于它"
         },
         {
           "id": "05a4159a48844513",
-          "line": 211,
+          "line": 199,
           "kind": "line",
           "en": "// Retention can advance it again, so do not filter using equality to the final revision.",
           "zh": "// （retention 之后还会再 bump，不能用\"当前 revision\"等于过滤）。"
         },
         {
           "id": "b1822af1ec15ffd9",
-          "line": 231,
+          "line": 219,
           "kind": "line",
           "en": "// Global intervals exclude custom schedules that are not due. If loading exclusions",
           "zh": "// 全局间隔排除尚未到期的自定义计划来源；若加载排除集"
         },
         {
           "id": "4b1e9a0fbe0fc9da",
-          "line": 232,
+          "line": 220,
           "kind": "line",
           "en": "// fails, record the failure and skip this global run to preserve source scheduling,",
           "zh": "// 失败则记录失败并跳过本次全局采集，保留逐源采集节奏，"
         },
         {
           "id": "bcc355630e7b8390",
-          "line": 233,
+          "line": 221,
           "kind": "line",
           "en": "// instead of reading custom-scheduled sources at the global interval.",
           "zh": "// 不按全局间隔读取自定义计划来源。"
         },
         {
           "id": "aaf2b3432730d7ed",
-          "line": 269,
+          "line": 257,
           "kind": "line",
           "en": "// Map instances to actual outcomes before advancing their due schedules.",
           "zh": "// 逐源定时成败归属：实例 → 本轮实际运行结果（到期计划按真实结果推进）。"
         },
         {
           "id": "56bcd96a86611c46",
-          "line": 272,
+          "line": 260,
           "kind": "line",
           "en": "// Two parsing slots release the writer lock during file reads; metadata, archives and commits share one writer.",
           "zh": "// 两个解析槽在文件读取期间释放写锁；元数据、归档与提交仍用同一写者。"
         },
         {
           "id": "7bb9ca41c589f3f8",
-          "line": 289,
+          "line": 278,
           "kind": "line",
           "en": "// Round IDs and file visit timestamps must advance even on the same clock tick.",
           "zh": "// 即使在同一个时钟刻度内开始下一轮，轮次 ID 和文件访问时间也须递增。"
         },
         {
           "id": "0a96557d9d26551a",
-          "line": 319,
+          "line": 308,
           "kind": "line",
           "en": "// Estimate progress by adapter order; completion reaches 100 percent, while per-file",
           "zh": "// 进度：按适配器序号估算（完成后百分百精确；运行中含当前适配器的"
         },
         {
           "id": "c1af93d10a15ff9a",
-          "line": 320,
+          "line": 309,
           "kind": "line",
           "en": "// progress stays inside adapters and this runner provides a coarse estimate and ETA.",
           "zh": "// 文件级进度由各适配器内部掌握，此处用粗粒度近似+ETA）。"
         },
         {
           "id": "8e24822b72058d93",
-          "line": 397,
+          "line": 373,
           "kind": "line",
           "en": "// Record success only for RunStatus::Succeeded.",
           "zh": "// 逐实例记录真实成败（RunStatus::Succeeded 才算成功）；"
         },
         {
           "id": "28e79552c5fa9ca4",
-          "line": 398,
+          "line": 374,
           "kind": "line",
           "en": "// Adapter-wide failure leaves instance outcomes absent, so their deadlines remain unchanged.",
           "zh": "// 适配器整体失败时没有实例运行结果，其下次采集时间保持不变。"
         },
         {
           "id": "a8245878a1791f96",
-          "line": 460,
+          "line": 459,
           "kind": "line",
           "en": "// Copilot premium quota comes from local copilot-user-cache.json as an account request allowance.",
           "zh": "// Copilot premium 请求额度（本机 copilot-user-cache.json；账户级请求配额，"
         },
         {
           "id": "c50a9c60b2275d26",
-          "line": 461,
+          "line": 460,
           "kind": "line",
           "en": "// Display it separately from tokens; a quota read failure does not stop other sources.",
           "zh": "// 非 token，独立展示）。采集失败只记摘要，不影响本轮其他来源。"
         },
         {
           "id": "5f3ecb4d35b839fa",
-          "line": 504,
+          "line": 503,
           "kind": "line",
           "en": "// Apply configured tiered retention after collection in one transaction.",
           "zh": "// 分级归档保留：采集后按设置执行（明细→小时→物化周期→日→周/月；单事务）。"
         },
         {
           "id": "99e15fbd286f770f",
-          "line": 551,
+          "line": 550,
           "kind": "line",
           "en": "// F2 recompute changed, unsealed daily cost rows under current pricing preferences",
           "zh": "// F2 费用回填：采集改写了当日事件（数据修订）⇒ 按当前价格设置重算"
         },
         {
           "id": "c6e4834321cf580f",
-          "line": 552,
+          "line": 551,
           "kind": "line",
           "en": "// when estimation is enabled; skip automatic backfill when disabled.",
           "zh": "// 受影响未封存日的日成本行。估算未启用时跳过（显式重算仍可用）。"
         },
         {
           "id": "6193c28a21ee5f94",
-          "line": 601,
+          "line": 600,
           "kind": "line",
           "en": "// F2 models.dev refresh runs in the background only when enabled and stale.",
           "zh": "// F2 在线刷新（models.dev）：启用且缓存过期时后台刷新一次；"
         },
         {
           "id": "6445d205474951a6",
-          "line": 602,
+          "line": 601,
           "kind": "line",
           "en": "// Failures leave operation diagnostics without blocking collection or repricing existing estimates.",
           "zh": "// 失败仅记操作日志/诊断，不阻塞采集，不改写既有估算。"
         },
         {
           "id": "22223975b56a2f9d",
-          "line": 607,
+          "line": 606,
           "kind": "line",
           "en": "// Advance next_due only for due instances with actual completed outcomes.",
           "zh": "// 仅有实际完成结果的到期实例推进 next_due。"
         },
         {
           "id": "9070619165b92ae1",
-          "line": 608,
+          "line": 607,
           "kind": "line",
           "en": "// Record running_error for a completed failure; keep unvisited/interrupted/merged deadlines unchanged.",
           "zh": "// 已完成的失败记 running_error；未访问、中断、合并的实例不推进时间。"
         },
         {
           "id": "d08f9e9b79b84874",
-          "line": 609,
+          "line": 608,
           "kind": "line",
           "en": "// Leave schedules not yet due alone; resume after missed times with one collection only.",
           "zh": "// 未到期的不动，错过时点醒来后仍只补一次）。"
         },
         {
           "id": "d67959be988f5446",
-          "line": 670,
+          "line": 669,
           "kind": "line",
           "en": "// Record selected completion counts in the operation log.",
           "zh": "// 操作日志仅记录选定的采集完成计数。"
         },
         {
           "id": "39341fd3e5e95661",
-          "line": 701,
+          "line": 700,
           "kind": "line",
           "en": "/// System triggers honor saved user settings and the same source deadlines.",
           "zh": "/// 系统触发遵循已保存的用户设置和相同逐源到期时间。"
         },
         {
           "id": "a4845997b31024a3",
-          "line": 702,
+          "line": 701,
           "kind": "line",
           "en": "/// Disabled automatic collection remains disabled even if an owned OS task could not be deleted.",
           "zh": "/// 即使本应用系统任务删除失败，停用的自动采集仍保持停用。"
@@ -55051,7 +55058,7 @@
         },
         {
           "id": "3fe084c76164759b",
-          "line": 1242,
+          "line": 1321,
           "kind": "line",
           "en": "// No discovered usage file means the source was unvisited, without a completed outcome.",
           "zh": "// 未发现用量文件表示该来源未访问，没有已完成的运行结果。"

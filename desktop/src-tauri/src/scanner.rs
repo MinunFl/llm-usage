@@ -4,8 +4,8 @@
 
 use crate::app_state::{summarize_reports, AppState, RefreshInstanceSummary};
 use llm_usage_core::adapters::framework::{
-    DiscoverContext, RunConfig, ScanLimits, ScanStatus, SourceAdapter, SourceRunReport,
-    DEFAULT_SOURCE_TIME_BUDGET,
+    DiscoverContext, RecollectionProgress, RunConfig, ScanLimits, ScanStatus, SourceAdapter,
+    SourceRunReport, DEFAULT_SOURCE_TIME_BUDGET,
 };
 use llm_usage_core::jobs::{RunStart, RunStatus, TriggerKind};
 use std::collections::BTreeSet;
@@ -85,25 +85,14 @@ pub(crate) fn discover_context(manual_roots: Vec<String>, manual_only: bool) -> 
 
 /// Refresh enabled sources; return false when already running and retain a pending manual request for later.
 pub fn run_refresh(state: &Arc<AppState>, trigger: TriggerKind) -> bool {
-    run_refresh_filtered(state, trigger, None, false)
+    run_refresh_filtered(state, trigger, None)
 }
 
 /// Full recollection after clearing includes custom-scheduled sources;
 /// retain the clearing flag until recollection ends.
 pub fn run_refresh_after_clear(state: &Arc<AppState>) -> Result<(), String> {
-    if !run_refresh_filtered(state, TriggerKind::Manual, None, true) {
-        return Err("Re-collection could not start".into());
-    }
-    let refresh = state.refresh.lock().unwrap();
-    if let Some(instance) = refresh
-        .instances
-        .iter()
-        .find(|row| row.status != "succeeded")
-    {
-        let detail = instance.error.as_deref().unwrap_or(&instance.status);
-        return Err(format!("{}: {}", instance.agent, detail));
-    }
-    Ok(())
+    run_refresh_in_context(state, TriggerKind::Manual, None, true, None)
+        .unwrap_or_else(|| Err("Re-collection could not start".into()))
 }
 
 fn merge_recollection_summary(
@@ -132,9 +121,8 @@ fn run_refresh_filtered(
     state: &Arc<AppState>,
     trigger: TriggerKind,
     include: Option<std::collections::BTreeSet<String>>,
-    after_clear: bool,
 ) -> bool {
-    run_refresh_in_context(state, trigger, include, after_clear, None)
+    run_refresh_in_context(state, trigger, include, false, None).is_some()
 }
 
 fn run_refresh_in_context(
@@ -143,9 +131,9 @@ fn run_refresh_in_context(
     include: Option<std::collections::BTreeSet<String>>,
     after_clear: bool,
     context: Option<DiscoverContext>,
-) -> bool {
+) -> Option<Result<(), String>> {
     if trigger != TriggerKind::Manual && !automatic_allowed(state) {
-        return false;
+        return None;
     }
     {
         let mut refresh = state.refresh.lock().unwrap();
@@ -158,7 +146,7 @@ fn run_refresh_in_context(
             if trigger == TriggerKind::Manual && !after_clear {
                 refresh.pending_manual = true;
             }
-            return false;
+            return None;
         }
         refresh.running = true;
         state.disabled_during_scan.lock().unwrap().clear();
@@ -278,6 +266,7 @@ fn run_refresh_in_context(
     let mut active_filter = include.clone();
     let mut pass_now = now;
     let mut resume = BTreeSet::new();
+    let recollection = after_clear.then(RecollectionProgress::default);
     let mut pairs = adapters.chunks(2).enumerate();
     loop {
         let Some((pair_index, pair)) = pairs.next() else {
@@ -362,7 +351,7 @@ fn run_refresh_in_context(
             .collect();
         let allowed_state = Arc::clone(state);
         let source_state = Arc::clone(state);
-        let results = llm_usage_core::adapters::framework::run_adapter_scans_parallel(
+        let results = llm_usage_core::adapters::framework::run_adapter_scans_parallel_with_progress(
             &state.storage,
             &requests,
             (trigger != TriggerKind::Manual)
@@ -375,23 +364,10 @@ fn run_refresh_in_context(
                     .unwrap()
                     .contains(instance)
             })),
+            recollection.as_ref(),
         );
         for (adapter, result) in pair.iter().zip(results) {
-            let continuing = after_clear
-                && result
-                    .as_ref()
-                    .is_ok_and(|reports| reports.iter().any(|report| report.can_resume));
-            if !continuing {
-                let mut refresh = state.refresh.lock().unwrap();
-                if !after_clear
-                    || !refresh
-                        .completed_adapters
-                        .iter()
-                        .any(|agent| agent == adapter.agent())
-                {
-                    refresh.completed_adapters.push(adapter.agent().to_string());
-                }
-            }
+            let mut continuing = false;
             match result {
                 Ok(reports) => {
                     // Record success only for RunStatus::Succeeded.
@@ -401,17 +377,19 @@ fn run_refresh_in_context(
                             instance_outcomes.insert(report.instance_id.clone(), outcome);
                         }
                         if after_clear {
-                            if report.can_resume {
-                                resume.insert(report.instance_id.clone());
-                            } else if report
-                                .files
-                                .iter()
-                                .any(|file| file.status == ScanStatus::LineTooLong.as_str())
-                            {
+                            if let Some(file) = report.files.iter().find(|file| {
+                                file.status == "error"
+                                    || file.status == ScanStatus::LineTooLong.as_str()
+                            }) {
                                 summary.status = RunStatus::Failed.as_str().into();
-                                summary.error.get_or_insert_with(|| {
-                                    "A log record exceeds the configured line limit".into()
-                                });
+                                summary.error = if file.status == ScanStatus::LineTooLong.as_str() {
+                                    Some("A log record exceeds the configured line limit".into())
+                                } else {
+                                    file.detail.clone()
+                                };
+                            } else if report.can_resume {
+                                resume.insert(report.instance_id.clone());
+                                continuing = true;
                             }
                             merge_recollection_summary(&mut summaries, summary);
                         } else {
@@ -438,8 +416,29 @@ fn run_refresh_in_context(
                     }
                 }
             }
+            if !continuing {
+                let mut refresh = state.refresh.lock().unwrap();
+                if !after_clear
+                    || !refresh
+                        .completed_adapters
+                        .iter()
+                        .any(|agent| agent == adapter.agent())
+                {
+                    refresh.completed_adapters.push(adapter.agent().to_string());
+                }
+            }
         }
     }
+    let source_result = match summaries
+        .iter()
+        .find(|row| row.status != RunStatus::Succeeded.as_str())
+    {
+        Some(row) if after_clear => {
+            let detail = row.error.as_deref().unwrap_or(&row.status);
+            Err(format!("{}: {detail}", row.agent))
+        }
+        _ => Ok(()),
+    };
     interrupted |= summaries.iter().any(|summary| {
         summary.status == RunStatus::Interrupted.as_str()
             || after_clear && summary.status != RunStatus::Succeeded.as_str()
@@ -684,7 +683,7 @@ fn run_refresh_in_context(
             ],
         );
     }
-    true
+    Some(source_result)
 }
 
 fn refresh_summary_events(state: &Arc<AppState>) -> u64 {
@@ -726,9 +725,10 @@ fn run_background_refresh_in_context(
         )
     };
     Ok(if global_due {
-        run_refresh_in_context(state, TriggerKind::Interval, None, false, context)
+        run_refresh_in_context(state, TriggerKind::Interval, None, false, context).is_some()
     } else if !sources.is_empty() {
         run_refresh_in_context(state, TriggerKind::FixedTime, Some(sources), false, context)
+            .is_some()
     } else {
         false
     })
@@ -789,7 +789,7 @@ pub fn spawn_scheduler(state: Arc<AppState>, stop: Arc<AtomicBool>) {
             } else if allowed && !was_allowed {
                 run_refresh(&state, TriggerKind::Startup);
             } else if allowed && !watch_due.is_empty() {
-                run_refresh_filtered(&state, TriggerKind::FileWatch, Some(watch_due), false);
+                run_refresh_filtered(&state, TriggerKind::FileWatch, Some(watch_due));
             } else if background_requested {
                 let _ = run_background_refresh(&state);
             } else if allowed
@@ -826,7 +826,7 @@ pub fn spawn_scheduler(state: Arc<AppState>, stop: Arc<AtomicBool>) {
                     }
                 };
                 if !due.is_empty() && !state.refresh.lock().unwrap().running {
-                    run_refresh_filtered(&state, TriggerKind::FixedTime, Some(due), false);
+                    run_refresh_filtered(&state, TriggerKind::FixedTime, Some(due));
                 }
             }
             was_allowed = allowed;
@@ -969,6 +969,79 @@ mod tests {
     }
 
     #[test]
+    fn clear_recollection_reports_source_success_with_a_quota_write_error() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../build/clear-recollection-tests")
+            .join(format!("quota-{}-{}", std::process::id(), now_ms()));
+        let source = root.join(".codex");
+        let sessions = source.join("sessions");
+        std::fs::create_dir_all(&sessions).unwrap();
+        let at = jiff::Timestamp::now().to_string();
+        let header = serde_json::json!({"timestamp": at, "type": "session_meta", "payload": {
+            "id": "quota-test", "timestamp": at, "cli_version": "0.171.0-alpha.13.2"
+        }});
+        let call = serde_json::json!({"timestamp": at, "type": "token_usage_record", "payload": {
+            "thread_id": "quota-test", "response_id": "quota-test", "usage": {"input_tokens": 8, "cached_input_tokens": 0,
+                "cache_write_input_tokens": 0, "output_tokens": 2, "reasoning_output_tokens": 0, "total_tokens": 10}
+        }});
+        std::fs::write(
+            sessions.join("rollout-quota.jsonl"),
+            format!("{header}\n{call}\n"),
+        )
+        .unwrap();
+        let quota = serde_json::json!({"copilotUserCache": {"v1:test": {
+            "retrievedAt": at, "response": {"quota_snapshots": {"premium_interactions": {
+                "quota_id": "premium_interactions", "entitlement": 100, "quota_remaining": 50,
+                "percent_remaining": 50, "unlimited": false, "timestamp_utc": at
+            }}}
+        }}});
+        std::fs::write(root.join("copilot-user-cache.json"), quota.to_string()).unwrap();
+        let state = Arc::new(AppState::init(root.join("llm-usage.sqlite"), "test", false).unwrap());
+        state
+            .storage
+            .lock()
+            .unwrap()
+            .conn()
+            .execute_batch(
+                "CREATE TRIGGER reject_quota BEFORE INSERT ON quota_history
+             BEGIN SELECT RAISE(ABORT, 'injected quota storage failure'); END;",
+            )
+            .unwrap();
+        let context = DiscoverContext {
+            home_dir: None,
+            env: [
+                ("CODEX_HOME".into(), source.to_string_lossy().into_owned()),
+                (
+                    "COPILOT_CACHE_HOME".into(),
+                    root.to_string_lossy().into_owned(),
+                ),
+            ]
+            .into(),
+            manual_roots: Vec::new(),
+        };
+        state.clear_job_running.store(true, Ordering::SeqCst);
+        run_refresh_in_context(&state, TriggerKind::Manual, None, true, Some(context))
+            .unwrap()
+            .unwrap();
+        let refresh = state.refresh.lock().unwrap();
+        assert!(refresh
+            .instances
+            .iter()
+            .any(|row| row.agent == "codex" && row.status == "succeeded" && row.added == 1));
+        let quota = refresh
+            .instances
+            .iter()
+            .find(|row| row.instance_id == "copilot-quota")
+            .unwrap();
+        assert_eq!(quota.status, "failed");
+        assert!(quota
+            .error
+            .as_deref()
+            .unwrap()
+            .contains("injected quota storage failure"));
+    }
+
+    #[test]
     fn pending_pause_stops_automatic_reads_while_settings_wait_for_the_writer() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../build/plan-execution/pause-intent")
@@ -1080,7 +1153,8 @@ mod tests {
             None,
             false,
             Some(context.clone())
-        ));
+        )
+        .is_some());
         let instance: String = {
             let storage = state.storage.lock().unwrap();
             assert_eq!(
@@ -1128,7 +1202,8 @@ mod tests {
             TriggerKind::FixedTime,
         ] {
             assert!(
-                !run_refresh_in_context(&state, trigger, None, false, Some(context.clone())),
+                run_refresh_in_context(&state, trigger, None, false, Some(context.clone()))
+                    .is_none(),
                 "paused automatic entry points must not scan"
             );
         }
@@ -1139,7 +1214,8 @@ mod tests {
             None,
             false,
             Some(context.clone())
-        ));
+        )
+        .is_some());
         assert_eq!(
             state
                 .storage
@@ -1159,7 +1235,8 @@ mod tests {
             None,
             false,
             Some(context.clone())
-        ));
+        )
+        .is_some());
         assert_eq!(
             state
                 .storage
@@ -1179,7 +1256,8 @@ mod tests {
             None,
             false,
             Some(context.clone())
-        ));
+        )
+        .is_some());
         let global_finished = state.refresh.lock().unwrap().last_global_finished_ms;
         let deadline: String = {
             let storage = state.storage.lock().unwrap();
@@ -1211,7 +1289,8 @@ mod tests {
             Some(std::collections::BTreeSet::from([instance.clone()])),
             false,
             Some(context.clone())
-        ));
+        )
+        .is_some());
         assert_eq!(
             state.refresh.lock().unwrap().last_global_finished_ms,
             global_finished,
@@ -1260,7 +1339,8 @@ mod tests {
                 Some(std::collections::BTreeSet::from([instance.clone()])),
                 false,
                 Some(context)
-            ));
+            )
+            .is_some());
             assert_eq!(
                 state
                     .storage

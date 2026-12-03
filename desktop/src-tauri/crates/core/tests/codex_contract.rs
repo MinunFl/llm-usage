@@ -367,6 +367,7 @@ fn capability_table_is_structured_and_complete() {
             "0.150.0-alpha.8",
             "0.149.0-alpha.4",
             "0.148.0-alpha.21",
+            "0.148.0-alpha.15",
             "0.155.0-alpha.16.3",
             "0.154.0-alpha.6.2",
             "0.154.0-alpha.6.1",
