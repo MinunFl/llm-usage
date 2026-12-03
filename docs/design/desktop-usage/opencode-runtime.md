@@ -89,6 +89,8 @@ last page, begin another cycle so earlier mutable IDs are revisited without assu
 timestamps. Large sources require multiple scans; changes behind the position appear next cycle.
 The cursor and contributions commit together. Keep previous errors through partial cycles;
 replace them only when every row has been revisited. A successful empty page cannot erase errors.
+The saved cursor exposes the typed page position so recollection can continue while file offsets
+remain constant. A scan of an older checkpoint still resumes from its saved parse context.
 Validate SQLite column types per row. Invalid ID, owner, kind, sequence or revision types produce
 row diagnostics without aborting other valid messages or trapping pagination. Advance a stable
 typed-ID cursor past malformed non-null IDs; exclude null IDs with a visible diagnostic. A complete

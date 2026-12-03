@@ -154,9 +154,25 @@ struct LegacyParseContext {
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 struct ForkHistory {
-    owned_turn: bool,
-    saw_owned_turn: bool,
+    turn: ForkTurn,
     inherited_total: Option<i64>,
+    has_unknown_usage: bool,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum ForkTurn {
+    Inherited,
+    Owned,
+    #[default]
+    Unknown,
+}
+
+pub(in crate::adapters::codex) fn needs_fork_replay(stored: &StoredScanState) -> bool {
+    stored
+        .parse_context
+        .as_ref()
+        .is_some_and(|context| context["fork_history"].get("owned_turn").is_some())
 }
 
 fn restore_cursor(stored: &StoredScanState, generation: i64, rescan: bool) -> JsonlCursor {
@@ -229,6 +245,54 @@ fn parse_envelope_ts(line: &serde_json::Value) -> Option<(i64, String)> {
 
 fn json_str<'a>(value: &'a serde_json::Value, key: &str) -> Option<&'a str> {
     value.get(key)?.as_str()
+}
+
+fn uuid_v7_time(id: &str) -> Option<i64> {
+    let bytes = id.as_bytes();
+    if bytes.len() != 36
+        || bytes[14] != b'7'
+        || !matches!(bytes[19], b'8' | b'9' | b'a' | b'b' | b'A' | b'B')
+        || !bytes.iter().enumerate().all(|(position, byte)| {
+            if matches!(position, 8 | 13 | 18 | 23) {
+                *byte == b'-'
+            } else {
+                byte.is_ascii_hexdigit()
+            }
+        })
+    {
+        return None;
+    }
+    let high = i64::from_str_radix(&id[..8], 16).ok()?;
+    let low = i64::from_str_radix(&id[9..13], 16).ok()?;
+    Some((high << 16) | low)
+}
+
+fn fork_turn(
+    payload: &serde_json::Value,
+    thread_id: Option<&str>,
+    session_started_ms: Option<i64>,
+) -> ForkTurn {
+    let thread_time = thread_id.and_then(uuid_v7_time);
+    // The UUIDv7 turn and thread IDs retain millisecond creation times when the rollout is copied.
+    if let Some((turn, thread)) = json_str(payload, "turn_id")
+        .and_then(uuid_v7_time)
+        .zip(thread_time)
+    {
+        if turn < thread {
+            return ForkTurn::Inherited;
+        }
+        if turn > thread {
+            return ForkTurn::Owned;
+        }
+    }
+    let start_ms = payload["started_at"]
+        .as_i64()
+        .and_then(|seconds| seconds.checked_mul(1_000));
+    match start_ms.zip(thread_time.or(session_started_ms)) {
+        Some((turn, thread)) if turn > thread => ForkTurn::Owned,
+        Some((turn, thread)) if turn.saturating_add(999) < thread => ForkTurn::Inherited,
+        _ => ForkTurn::Unknown,
+    }
 }
 
 fn map_originator(originator: Option<&str>) -> Option<String> {
@@ -387,8 +451,9 @@ pub fn scan(
     limits: &ScanLimits,
     now_ms: i64,
 ) -> Result<ScanOutcome, CoreError> {
-    let cursor = restore_cursor(stored, target.generation, target.rescan);
-    let mut context = restore_context(stored, target.rescan);
+    let restart = target.rescan || needs_fork_replay(stored);
+    let cursor = restore_cursor(stored, target.generation, restart);
+    let mut context = restore_context(stored, restart);
     let mut events: Vec<EventInput> = Vec::new();
     let mut aggregates: Vec<SourceAggregateInput> = Vec::new();
     let mut diagnostics: Vec<DiagnosticInput> = Vec::new();
@@ -513,9 +578,20 @@ pub fn scan(
                         };
                         let cur_total = total.total_tokens;
                         if let Some(fork) = &mut context.fork_history {
-                            if !fork.owned_turn {
-                                if !fork.saw_owned_turn {
+                            if fork.turn != ForkTurn::Owned {
+                                if fork.turn == ForkTurn::Inherited
+                                    && context.final_snapshot.is_none()
+                                {
                                     fork.inherited_total = Some(cur_total);
+                                }
+                                if fork.turn == ForkTurn::Unknown && !fork.has_unknown_usage {
+                                    diagnostics.push(diag(
+                                        "codex_fork_turn_ownership_unknown",
+                                        Some("turn_id"),
+                                        raw.number,
+                                        "usage omitted because the fork turn has no verified ownership boundary",
+                                    ));
+                                    fork.has_unknown_usage = true;
                                 }
                                 context.prev_total = Some(cur_total);
                                 context.prev_last = last.as_ref().map(usage_six);
@@ -580,15 +656,11 @@ pub fn scan(
                     "task_started" => {
                         context.turns_started += 1;
                         if let Some(fork) = &mut context.fork_history {
-                            let started_ms = payload["started_at"]
-                                .as_i64()
-                                .and_then(|seconds| seconds.checked_mul(1_000));
-                            // The native turn timestamp survives copying. A whole-second value
-                            // that overlaps the fork's creation time cannot establish ownership.
-                            fork.owned_turn = started_ms
-                                .zip(context.session_started_ms)
-                                .is_some_and(|(turn, fork_start)| turn > fork_start);
-                            fork.saw_owned_turn |= fork.owned_turn;
+                            fork.turn = fork_turn(
+                                &payload,
+                                context.thread_id.as_deref(),
+                                context.session_started_ms,
+                            );
                         }
                     }
                     "task_complete" => context.turns_completed += 1,
@@ -637,13 +709,18 @@ pub fn scan(
             .map(i128::from)
             .unwrap_or(0);
         let carried = context.sum_carried.total;
-        let (difference, verdict) = match snapshot {
-            Some(snap) => {
+        let has_unknown_usage = context
+            .fork_history
+            .as_ref()
+            .is_some_and(|fork| fork.has_unknown_usage);
+        let (difference, verdict) = match (has_unknown_usage, snapshot) {
+            (true, _) => (None, "ownership_unknown"),
+            (false, Some(snap)) => {
                 let diff = detail - (snap - inherited + carried);
                 let verdict = if diff == 0 { "matched" } else { "mismatch" };
                 (Some(diff), verdict)
             }
-            None => (None, "no_snapshot"),
+            (false, None) => (None, "no_snapshot"),
         };
         if verdict == "mismatch" {
             diagnostics.push(DiagnosticInput {
@@ -702,7 +779,10 @@ pub fn scan(
             // Legacy call classification requires total and last together; malformed snapshots can hide observed calls.
             matches!(
                 d.code.as_str(),
-                "bad_json_line" | "usage_shape_deviation" | "timestamp_unparseable"
+                "bad_json_line"
+                    | "usage_shape_deviation"
+                    | "timestamp_unparseable"
+                    | "codex_fork_turn_ownership_unknown"
             )
         });
     let degraded = context.has_record_errors || status == ScanStatus::LineTooLong;

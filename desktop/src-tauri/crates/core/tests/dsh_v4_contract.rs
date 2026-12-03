@@ -80,6 +80,14 @@ fn native_v0_zstd_reads_packed_sequences_and_counts_only_durable_usage() {
         json!({"type":"step/end","seq":6,"time":time+4,"data":{"turn":1,"step":1}}),
         json!({"type":"turn/end","seq":7,"time":time+5,"data":{"turn":1}}),
         json!({"type":"session/end-seed","seq":8,"time":time+6,"data":{}}),
+        json!({"type":"user/message","seq":9,"time":time+7,"surfaceOp":"append",
+            "data":{"message":{"id":"user","role":"user","content":[]}}}),
+        json!({"type":"user/message","seq":10,"time":time+8,"sourceEventSeqs":[5],
+            "surfaceOp":{"op":"replace","start":5,"end":5},
+            "data":{"message":{"id":"summary","role":"user","content":[]}}}),
+        json!({"type":"user/message","seq":11,"time":time+9,"sourceEventSeqs":[10,9],
+            "surfaceOp":{"op":"replace","start":10,"end":9},
+            "data":{"message":{"id":"later-summary","role":"user","content":[]}}}),
     ];
     let dir = TempDir::new("dsh-native-v0");
     let (ctx, v4_path) = carrier(&dir, NATIVE.as_bytes(), true);
@@ -96,16 +104,20 @@ fn native_v0_zstd_reads_packed_sequences_and_counts_only_durable_usage() {
     assert_eq!(count(&s, "SELECT COUNT(*) FROM usage_events WHERE schema_version='dsh-session-v0' AND input_uncached=40 AND input_total=60 AND output_total=9 AND output_reasoning=3 AND total_tokens=69"), 1);
 
     let (_db, bad) = temp_storage("dsh-native-v0-bad");
-    let mut malformed = rows;
-    malformed[3]["data"]["dt"] = json!([]);
-    std::fs::write(
-        &path,
-        zstd::stream::encode_all(encode(&malformed).as_bytes(), 3).unwrap(),
-    )
-    .unwrap();
-    run(&bad, &ctx, "v0-bad-run");
-    assert_eq!(count(&bad, "SELECT COUNT(*) FROM usage_events"), 0);
-    assert_eq!(count(&bad, "SELECT COUNT(*) FROM ingestion_checkpoints"), 0);
+    let mut malformed_chunks = rows.clone();
+    malformed_chunks[3]["data"]["dt"] = json!([]);
+    let mut wrong_dialect = rows;
+    wrong_dialect[11]["surfaceOp"] = json!({"op":"replace","startSeq":5,"endSeq":5});
+    for (index, malformed) in [malformed_chunks, wrong_dialect].into_iter().enumerate() {
+        std::fs::write(
+            &path,
+            zstd::stream::encode_all(encode(&malformed).as_bytes(), 3).unwrap(),
+        )
+        .unwrap();
+        run(&bad, &ctx, &format!("v0-bad-run-{index}"));
+        assert_eq!(count(&bad, "SELECT COUNT(*) FROM usage_events"), 0);
+        assert_eq!(count(&bad, "SELECT COUNT(*) FROM ingestion_checkpoints"), 0);
+    }
 }
 fn rows() -> Vec<Value> {
     NATIVE

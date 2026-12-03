@@ -969,6 +969,62 @@ mod tests {
     }
 
     #[test]
+    fn clear_recollection_reads_past_two_opencode_pages() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../build/clear-recollection-tests")
+            .join(format!("opencode-{}-{}", std::process::id(), now_ms()));
+        let source = root.join("opencode");
+        std::fs::create_dir_all(&source).unwrap();
+        let db = rusqlite::Connection::open(source.join("opencode.db")).unwrap();
+        db.execute_batch(
+            "CREATE TABLE session_v2(id TEXT PRIMARY KEY,parent_id TEXT,version TEXT,fork_session_id TEXT,fork_boundary TEXT);
+             CREATE TABLE session_message(id TEXT PRIMARY KEY,session_id TEXT,type TEXT,seq INTEGER,time_created INTEGER,time_updated INTEGER,data TEXT);
+             INSERT INTO session_v2(id,version) VALUES ('s','2.0.32');",
+        ).unwrap();
+        let at = now_ms();
+        let user = serde_json::json!({"time":{"created":at}});
+        let assistant = serde_json::json!({"time":{"created":at,"completed":at},
+            "model":{"id":"model-a","providerID":"provider-a"},
+            "tokens":{"input":8,"output":2,"reasoning":1,"cache":{"read":1,"write":1}}});
+        db.execute(
+            "WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<100001)
+             INSERT INTO session_message
+             SELECT printf('%06d',n),'s',CASE WHEN n%50000=1 THEN 'assistant' ELSE 'user' END,
+                    n,?1,?1,CASE WHEN n%50000=1 THEN ?2 ELSE ?3 END FROM seq",
+            rusqlite::params![at, assistant.to_string(), user.to_string()],
+        )
+        .unwrap();
+        drop(db);
+        let state = Arc::new(AppState::init(root.join("llm-usage.sqlite"), "test", false).unwrap());
+        {
+            let mut settings = state.settings.lock().unwrap();
+            settings.manual_roots_only = true;
+            settings.manual_roots = vec![source.to_string_lossy().into_owned()];
+        }
+        state.clear_job_running.store(true, Ordering::SeqCst);
+        run_refresh_after_clear(&state).unwrap();
+        let storage = state.storage.lock().unwrap();
+        let count: (i64, i64) = storage
+            .conn()
+            .query_row(
+                "SELECT COUNT(*),SUM(total_tokens) FROM usage_events",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(count, (3, 39));
+        let runs: Vec<String> = storage
+            .conn()
+            .prepare("SELECT status FROM ingest_runs ORDER BY started_ms")
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(runs, ["interrupted", "interrupted", "succeeded"]);
+    }
+
+    #[test]
     fn clear_recollection_reports_source_success_with_a_quota_write_error() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../build/clear-recollection-tests")

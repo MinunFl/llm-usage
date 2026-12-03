@@ -655,7 +655,7 @@
       ]
     },
     "desktop/src-tauri/crates/core/examples/real_verify_codex.rs": {
-      "codeHash": "d1fd208de6de9e6f3b0627e8e04e3b717df656b7d4bf6be3e596ea3e7073c479",
+      "codeHash": "0a615ada341ed5d14651d5c87f26b6e35955e7b264b9aabc5cb525a5b2101b8d",
       "comments": [
         {
           "id": "6e0af57b26508b8f",
@@ -687,14 +687,14 @@
         },
         {
           "id": "97a412d8bae5f550",
-          "line": 86,
+          "line": 88,
           "kind": "line",
           "en": "// A second scan adds no duplicate records.",
           "zh": "// 第二次扫描不重复入库。"
         },
         {
           "id": "9c539de9a7a1e80f",
-          "line": 94,
+          "line": 96,
           "kind": "line",
           "en": "// Check permitted summary fields: call counts and token sums in UTC.",
           "zh": "// 核对允许输出的汇总字段：UTC 调用数与 token 合计。"
@@ -5884,7 +5884,7 @@
       ]
     },
     "desktop/src-tauri/crates/core/src/adapters/codex/mod.rs": {
-      "codeHash": "8710046944dbce69ac3d456976e191417bf4fd23b3eb986066ab65874cb44e84",
+      "codeHash": "845e086ee31feca4be50b5d294ca231482dc367e97f5957ab982db946e0d7032",
       "comments": [
         {
           "id": "ade99bca069b00f6",
@@ -5944,42 +5944,42 @@
         },
         {
           "id": "f8a5a599a0ada401",
-          "line": 70,
+          "line": 74,
           "kind": "line",
           "en": "// Archive/unarchive moves the same rollout. Keep the root instance",
           "zh": "// 归档与恢复移动的是同一 rollout，保留根实例，"
         },
         {
           "id": "490348b1f6c0b506",
-          "line": 71,
+          "line": 75,
           "kind": "line",
           "en": "// and native response/session keys, even when both copies exist.",
           "zh": "// 即使两份文件同时存在，也保留原生响应和会话身份。"
         },
         {
           "id": "c1d3aee1dfa2c305",
-          "line": 82,
+          "line": 86,
           "kind": "line",
           "en": "// New rollouts use dated paths. Backfill must not put today's calls",
           "zh": "// 新 rollout 使用日期目录。历史回填不能让今日调用"
         },
         {
           "id": "41db3d9148b27eef",
-          "line": 83,
+          "line": 87,
           "kind": "line",
           "en": "// behind a historical file that needs several bounded read windows.",
           "zh": "// 一直排在需要多个有限读取窗口的旧文件之后。"
         },
         {
           "id": "6c272a558da6a447",
-          "line": 113,
+          "line": 117,
           "kind": "line",
           "en": "// Detection/scanning share version dispatch: registered newer formats use rollout_v1;",
           "zh": "// 探测与扫描共用版本分派：已登记的新格式使用 rollout_v1；"
         },
         {
           "id": "b9c6fc0aae64426c",
-          "line": 114,
+          "line": 118,
           "kind": "line",
           "en": "// verified 0.139–0.151 formats use rollout_legacy; unregistered versions use LatestFallback with rollout_v1.",
           "zh": "// 已核验 0.139–0.151 格式使用 rollout_legacy，未登记版本以 rollout_v1 兼容读取。"
@@ -6410,7 +6410,7 @@
       ]
     },
     "desktop/src-tauri/crates/core/src/adapters/codex/versions/rollout_legacy.rs": {
-      "codeHash": "de10a95c0a596d7b96591725478eb65c9513a721d04ad95d80b81b4709be0a8f",
+      "codeHash": "6279ca5ebf9fc1fc824cb8c151ddc3d35e109b8afe0d2086d7887cfe627083e0",
       "comments": [
         {
           "id": "825b84c82a38a6a5",
@@ -6778,210 +6778,203 @@
         },
         {
           "id": "b8000b9e409977a2",
-          "line": 193,
+          "line": 209,
           "kind": "line",
           "en": "/// Require six bounded nonnegative integers; missing/invalid fields return None.",
           "zh": "/// 解析 usage 对象的六个必需数值字段；缺失/类型错误/负值/超限返回 None。"
         },
         {
+          "id": "8aac4bcea890d5d1",
+          "line": 276,
+          "kind": "line",
+          "en": "// The UUIDv7 turn and thread IDs retain millisecond creation times when the rollout is copied.",
+          "zh": "// 复制日志时，轮次及线程的 UUIDv7 保留毫秒级创建时间。"
+        },
+        {
           "id": "cbebda13d77f8c66",
-          "line": 251,
+          "line": 315,
           "kind": "line",
           "en": "/// last_token_usage classification using the native checks described above.",
           "zh": "/// last_token_usage 语义判定结论（文件头核验依据的分类）。"
         },
         {
           "id": "278ee7ed4ba4a683",
-          "line": 254,
+          "line": 318,
           "kind": "line",
           "en": "/// Observed new call: positive delta, valid first record or changed echo after regression.",
           "zh": "/// 新调用（delta>0，或首条有效，或回归基线上的真实回声变化）。"
         },
         {
           "id": "2625f09a52d37575",
-          "line": 256,
+          "line": 320,
           "kind": "line",
           "en": "/// Changed last with zero delta after compacted: emit a carried call excluded from snapshot comparison.",
           "zh": "/// 压缩摘要调用回声（delta==0 且 last 变化且紧随 compacted）：发事件但对账排除。"
         },
         {
           "id": "f6dcc9157d2d4ce1",
-          "line": 258,
+          "line": 322,
           "kind": "line",
           "en": "/// Zero delta with unchanged last is a duplicate report; skip it.",
           "zh": "/// 同一调用的重复上报（delta==0 且 last 未变）：去重跳过。"
         },
         {
           "id": "64a0b39a60b500e8",
-          "line": 260,
+          "line": 324,
           "kind": "line",
           "en": "/// Missing/all-zero last has no individual usage; skip it and expose residuals in reconciliation.",
           "zh": "/// 无逐次用量（last 缺失/全零）：跳过，残差由对账报告。"
         },
         {
           "id": "43e167dc0c9a603f",
-          "line": 264,
+          "line": 328,
           "kind": "line",
           "en": "/// Classify one token_count last echo using the checked rules.",
           "zh": "/// 按核验判据分类一条 token_count 的 last 回声。"
         },
         {
           "id": "4b9674ae6049f0d2",
-          "line": 275,
+          "line": 339,
           "kind": "line",
           "en": "// A valid first last represents the first observed call, including resumed sessions; diagnose residuals.",
           "zh": "// 首条：last 有实际用量即首调（或续接会话的首调），残差由对账暴露。"
         },
         {
           "id": "b6971c41055f55c0",
-          "line": 285,
+          "line": 349,
           "kind": "line",
           "en": "// Positive delta covers one or more calls; last is latest (13,032/13,032 native echoes changed).",
           "zh": "// 区间内 ≥1 次调用；last 是最新一次（核验：13,032/13,032 伴随 last 变化）。"
         },
         {
           "id": "7f6347dd7a0cbf54",
-          "line": 296,
+          "line": 360,
           "kind": "line",
           "en": "// This case was absent from 13,481 native records; emit the changed nonzero echo and diagnose residuals.",
           "zh": "// 13,481 条真实记录中未出现此情况；保留已变化的非零回声，并诊断剩余差值。"
         },
         {
           "id": "968ef1fd67b0e287",
-          "line": 303,
+          "line": 367,
           "kind": "line",
           "en": "// On native regression, emit a changed nonzero echo and reset the comparison baseline.",
           "zh": "// 来源计数回退时，保留已变化的非零回声，并重置比较基线。"
         },
         {
           "id": "84115b40fdfc86ec",
-          "line": 314,
+          "line": 378,
           "kind": "line",
           "en": "/// Build model_call from last_token_usage with seq:<session>:<line-number> identity.",
           "zh": "/// 从 token_count 的 last_token_usage 构造 model_call 事件（身份 seq:{session}:{行号}）。"
         },
         {
           "id": "ff91c422956d64f4",
-          "line": 383,
+          "line": 447,
           "kind": "line",
           "en": "/// Incrementally scan legacy rollout files through CodexAdapter registry dispatch.",
           "zh": "/// 增量扫描一个旧版 rollout JSONL 文件（统一入口 `CodexAdapter::scan` 按注册表分派）。"
         },
         {
           "id": "3cf073162f8462bf",
-          "line": 466,
+          "line": 531,
           "kind": "line",
           "en": "// This verified generation rewrites envelope timestamps when copying a fork.",
           "zh": "// 这个经过验证的版本在复制派生会话时会重写事件外层时间戳。"
         },
         {
           "id": "02ff40b73693b783",
-          "line": 479,
+          "line": 544,
           "kind": "line",
           "en": "// All 91 checked legacy compacted records lacked a carried-record copy.",
           "zh": "// 旧版 latest_token_usage_record 全为 null（91/91 实读），无携带记录副本；"
         },
         {
           "id": "a7fabb41404cf71b",
-          "line": 480,
+          "line": 545,
           "kind": "line",
           "en": "// Use the marker only for changed last with zero delta.",
           "zh": "// 仅作为 delta==0 且 last 变化的结构标记。"
         },
         {
-          "id": "125fbde0c56d4856",
-          "line": 586,
-          "kind": "line",
-          "en": "// The native turn timestamp survives copying. A whole-second value",
-          "zh": "// 复制时保留原始轮次时间。若轮次的秒级时间戳"
-        },
-        {
-          "id": "b7e94c57c3cf5615",
-          "line": 587,
-          "kind": "line",
-          "en": "// that overlaps the fork's creation time cannot establish ownership.",
-          "zh": "// 与派生会话的创建时刻重叠，则无法确认该轮次用量的归属。"
-        },
-        {
           "id": "b40950a3cc185f6d",
-          "line": 599,
+          "line": 671,
           "kind": "line",
           "en": "// Ignore known structural records without usage in this series.",
           "zh": "// 旧系列已知结构类型：内容不含 usage，静默忽略。"
         },
         {
           "id": "df9ea9317849dea2",
-          "line": 628,
+          "line": 700,
           "kind": "line",
           "en": "// Reconcile only at the current EOF while allowing future appends:",
           "zh": "// 对账只在读到当前文件尾时进行（文件可能仍在增长）："
         },
         {
           "id": "8c1c44d48e185a0a",
-          "line": 629,
+          "line": 701,
           "kind": "line",
           "en": "// regular+carried sum = final snapshot+carried; native snapshots exclude compaction-summary echoes.",
           "zh": "// Σ逐次（regular + carried）== 最终快照 + Σ carried（压缩摘要回声被源端排除出快照）。"
         },
         {
           "id": "87be8740ba4be328",
-          "line": 672,
+          "line": 749,
           "kind": "line",
           "en": "// Keep the final native interval snapshot for comparison without adding it to totals.",
           "zh": "// 最终快照存为来源原生区间汇总，仅作对照，不参与求和。"
         },
         {
           "id": "6c2be522514c84a7",
-          "line": 702,
+          "line": 779,
           "kind": "line",
           "en": "// Legacy call classification requires total and last together; malformed snapshots can hide observed calls.",
           "zh": "// 旧格式需要 total 与 last 一起识别调用；异常快照也可能使调用无法识别。"
         },
         {
           "id": "d64bcd83d6e5368a",
-          "line": 766,
+          "line": 846,
           "kind": "line",
           "en": "// Positive delta is a new observed call even if last equals its predecessor (13,032/13,032 native checks).",
           "zh": "// delta>0 恒为新调用（实读 13,032/13,032；不依赖 last 是否与上一条相同）。"
         },
         {
           "id": "01e12a4bf19fea28",
-          "line": 772,
+          "line": 852,
           "kind": "line",
           "en": "// Missing last cannot produce an individual usage event.",
           "zh": "// last 缺失时无法生成逐次用量事件。"
         },
         {
           "id": "2fef2f6e2252ce0f",
-          "line": 790,
+          "line": 870,
           "kind": "line",
           "en": "// Compaction-summary echo leaves total unchanged and changes last to total-only positive usage.",
           "zh": "// 压缩摘要回声：total 不动、last 变化（退化为仅 total>0）。"
         },
         {
           "id": "74dd7d9ccda015ca",
-          "line": 797,
+          "line": 877,
           "kind": "line",
           "en": "// A zero-delta change without compacted was not observed natively; retain the changed nonzero echo.",
           "zh": "// 无 compacted 的零增量变化未在真实记录中出现；保留变化的非零回声。"
         },
         {
           "id": "a7c3fdb529669c99",
-          "line": 808,
+          "line": 888,
           "kind": "line",
           "en": "// Regression plus changed usage emits a call, matching native 0.142.3 L338.",
           "zh": "// 计数回退 + 真实回声变化（0.142.3 L338 实读形状）⇒ 发事件。"
         },
         {
           "id": "9ed24098360338d0",
-          "line": 819,
+          "line": 899,
           "kind": "line",
           "en": "// Regression with all-zero last has no individual usage, matching native 0.142.3 L456.",
           "zh": "// 回退且 last 全零（0.142.3 L456 实读形状）⇒ 无逐次用量。"
         },
         {
           "id": "4848b3d8d600aa12",
-          "line": 830,
+          "line": 910,
           "kind": "line",
           "en": "// Regression with unchanged last has no new observed call.",
           "zh": "// 回退且 last 未变 ⇒ 无新调用。"
@@ -11326,7 +11319,7 @@
       ]
     },
     "desktop/src-tauri/crates/core/src/adapters/dsh/versions/session_v4.rs": {
-      "codeHash": "d9cdca671a3d21a92cc5b7611ae0f9bfb9f596cbee271baa27add05a1b564667",
+      "codeHash": "47c288a7f6e79aa04575d3181374a1ea02fb71b35aeb9ae32d81b65f88194135",
       "comments": [
         {
           "id": "661d0fae52a58206",
@@ -11357,22 +11350,29 @@
           "zh": "// 读完文件头就到达文件末尾时，等待后续写入。事件帧读取失败由扫描器记录诊断。"
         },
         {
+          "id": "d03239a0c753a2fe",
+          "line": 494,
+          "kind": "line",
+          "en": "// v0 arranges replacement nodes by surface position, which may differ from event sequence.",
+          "zh": "// v0 按消息投影的位置排列替换节点，该顺序可与事件序号顺序不同。"
+        },
+        {
           "id": "0368059f8f4bec27",
-          "line": 734,
+          "line": 742,
           "kind": "line",
           "en": "// Inherited rows establish lifecycle coordinates, but never local usage.",
           "zh": "// 继承行用于确定生命周期位置，不计为本机用量。"
         },
         {
           "id": "0b8b1298b8b5dfa9",
-          "line": 817,
+          "line": 825,
           "kind": "line",
           "en": "// A settlement without reported usage does not overwrite a prior sample.",
           "zh": "// 未报告用量的 settlement 不覆盖此前样本。"
         },
         {
           "id": "f6d2d828e818537d",
-          "line": 818,
+          "line": 826,
           "kind": "line",
           "en": "// It still establishes an observed attempt when no sample exists.",
           "zh": "// 没有此前样本时，它仍记录一次已观测尝试。"
@@ -24174,7 +24174,7 @@
       ]
     },
     "desktop/src-tauri/crates/core/src/adapters/opencode/versions/session_messages_v2.rs": {
-      "codeHash": "928b8c638bfd1f295acb06fb087f6470542eaac1b3cd34b689f40b31cd631e84",
+      "codeHash": "ab9dbb5bef69e962615859df97f74aab57b42eacbdc11ce7e7ac78ed40a62305",
       "comments": [
         {
           "id": "2a7cf6293cc2f5d2",
@@ -24280,6 +24280,13 @@
           "kind": "line",
           "en": "// Compaction.spend adds all attempts into one projection; it has no per-call count.",
           "zh": "// Compaction.spend 将所有尝试累计到同一投影，不提供逐次调用数。"
+        },
+        {
+          "id": "60a8c0e73e56d773",
+          "line": 505,
+          "kind": "line",
+          "en": "// Expose the typed page position to the runner while preserving compatibility with older parse contexts.",
+          "zh": "// 向采集执行器提供带类型的分页位置，并兼容旧解析上下文。"
         }
       ]
     },
@@ -41239,7 +41246,7 @@
       ]
     },
     "desktop/src-tauri/crates/core/tests/codex_release_030.rs": {
-      "codeHash": "4866d1e483e5f0d73f38fdcb12faaaa0de22773889c10ecb62ef852061b6c46f",
+      "codeHash": "7e61e6c08beba72b207f73c4f9079861769ae546d21de795b97ea25648c65a48",
       "comments": [
         {
           "id": "b9587f0c66821272",
@@ -42342,7 +42349,7 @@
       ]
     },
     "desktop/src-tauri/crates/core/tests/dsh_v4_contract.rs": {
-      "codeHash": "d8e5564ed48528d6bee9a84e2ffe42ace94508a4bae76b1c5bd1e98e4bd60094",
+      "codeHash": "a1bbd76f596a3302190fae019cff25d80f938202899c9198fb154c5e2cca7335",
       "comments": [
         {
           "id": "3a6fe6406c1b270c",
@@ -42353,7 +42360,7 @@
         },
         {
           "id": "124a3854c8f573f4",
-          "line": 88,
+          "line": 96,
           "kind": "line",
           "en": "// Native zstd persistence can append frames independently.",
           "zh": "// 原生 zstd 持久化可以独立追加压缩帧。"
@@ -49573,7 +49580,7 @@
       ]
     },
     "desktop/src-tauri/crates/core/tests/release_033.rs": {
-      "codeHash": "d8e5e13a3216153c13587ba1b1c384fa41fd26228b5a82e39eb3ee83138429e7",
+      "codeHash": "6c3a09e65d1e9c08375a5855bcdf91fc96807597a694b935d721a3e12effb1d9",
       "comments": [
         {
           "id": "ccd121366291fcf6",
@@ -49591,49 +49598,49 @@
         },
         {
           "id": "8746f9de8cf47f55",
-          "line": 329,
+          "line": 337,
           "kind": "line",
           "en": "// Missing fork boundary must remain visible; never count copied fork records as new calls.",
           "zh": "// 分支边界缺失必须可见；绝不将复制的分支记录计为新调用。"
         },
         {
           "id": "3d12afb99145a132",
-          "line": 614,
+          "line": 622,
           "kind": "line",
           "en": "// Freeze the complete old carry output: old parser emitted it in the child",
           "zh": "// 固定完整旧快照输出：旧解析器在子线程上下文中、"
         },
         {
           "id": "a99290c90e84282a",
-          "line": 615,
+          "line": 623,
           "kind": "line",
           "en": "// context, before any model turn, with the compaction timestamp.",
           "zh": "// 首个模型轮次之前，使用压缩时间戳生成该记录。"
         },
         {
           "id": "2497cccb191711fa",
-          "line": 766,
+          "line": 774,
           "kind": "line",
           "en": "// A real contradictory report in the original thread remains a conflict,",
           "zh": "// 原始线程中真实矛盾的报告仍保留为冲突，"
         },
         {
           "id": "4944621a28f08c72",
-          "line": 767,
+          "line": 775,
           "kind": "line",
           "en": "// even when a verified inherited-carry correction occurs in the same batch.",
           "zh": "// 即使同批次进行了已核验的继承快照修正也不清除。"
         },
         {
           "id": "d038bc36bf16a4cd",
-          "line": 1099,
+          "line": 1107,
           "kind": "line",
           "en": "// Frozen parser-1 results for the two independently specified source rows.",
           "zh": "// 固定两条独立定义源记录的 parser-1 输出结果。"
         },
         {
           "id": "3f857f8f34ede62c",
-          "line": 1227,
+          "line": 1235,
           "kind": "line",
           "en": "// Same revision with an unrelated complete prior summary must not be corrected.",
           "zh": "// 同修订下不匹配的完整旧摘要不能被修正。"
@@ -54718,7 +54725,7 @@
       ]
     },
     "desktop/src-tauri/src/scanner.rs": {
-      "codeHash": "83f3ac63e8a41919cb52015ccdb5c899d7c9c4a5f53614f09bf57e4075256535",
+      "codeHash": "3d1e12359e8dcfc94e2b0813d17a312c1f1373ca8ad8e499d0514875ee7f2c9f",
       "comments": [
         {
           "id": "af3d9107ad75c71d",
@@ -55058,7 +55065,7 @@
         },
         {
           "id": "3fe084c76164759b",
-          "line": 1321,
+          "line": 1377,
           "kind": "line",
           "en": "// No discovered usage file means the source was unvisited, without a completed outcome.",
           "zh": "// 未发现用量文件表示该来源未访问，没有已完成的运行结果。"

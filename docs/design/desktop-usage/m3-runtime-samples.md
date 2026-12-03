@@ -61,6 +61,9 @@ The Windows sample uses a version-0 header in `session.jsonl.zstd`.
 The 0.1.0-rc.6 session codec defines packed reasoning, text and tool-call chunk rows.
 The collector checks their sequence ranges and skips their content. The header's
 `seedLength` marks inherited events. A later resume marker leaves that boundary intact.
+Compaction and tool-result pruning use `surfaceOp` with `op: "replace"`, `start` and `end`.
+Both endpoints cite prior events; their order follows the surface projection and can differ from
+numeric sequence order after another replacement. These operations leave historical usage intact.
 
 The token meter defines `inputTokens` as uncached input and includes reasoning in output.
 The collector uses durable `assistant/message` settlements and their per-message model

@@ -47,6 +47,10 @@ impl crate::adapters::framework::SourceAdapter for CodexAdapter {
         true
     }
 
+    fn should_scan_unchanged(&self, stored: &crate::adapters::framework::StoredScanState) -> bool {
+        versions::rollout_legacy::needs_fork_replay(stored)
+    }
+
     fn discover(
         &self,
         ctx: &crate::adapters::framework::DiscoverContext,

@@ -67,7 +67,9 @@ fn main() {
                 "matched" => matched += 1,
                 "no_snapshot" => no_snapshot += 1,
                 "mismatch" => mismatched += 1,
-                "snapshot_only" | "history_prefix" => incomplete_coverage += 1,
+                "snapshot_only" | "history_prefix" | "ownership_unknown" => {
+                    incomplete_coverage += 1
+                }
                 verdict => panic!("unexpected Codex reconciliation verdict: {verdict}"),
             }
         }

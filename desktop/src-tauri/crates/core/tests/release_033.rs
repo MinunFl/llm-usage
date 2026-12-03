@@ -282,8 +282,16 @@ fn opencode_v2_pages_health_updates_and_forks() {
     message(&db, "d", "fork", "assistant", 3, assistant(200));
     let (_tmp, storage) = temp_storage("opencode-v2-pages");
     let cfg = config(Some(1));
-    for _ in 0..4 {
-        registry(&storage, dir.path(), &cfg);
+    for page in 1..=4 {
+        let reports = registry(&storage, dir.path(), &cfg);
+        assert_eq!(reports.len(), 1);
+        assert_eq!(reports[0].can_resume, page < 4, "page {page}");
+        if page == 1 {
+            storage.conn().execute(
+                "UPDATE ingestion_checkpoints SET cursor_value=json_remove(cursor_value,'$.after_id','$.skip_nonfinite')",
+                [],
+            ).unwrap();
+        }
     }
     assert_eq!(
         summary(&storage, "2026-10-18", "2026-10-18")

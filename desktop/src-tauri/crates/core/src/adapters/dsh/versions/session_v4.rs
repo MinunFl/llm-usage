@@ -421,7 +421,7 @@ fn current_metadata_shape(kind: &str, data: &Value) -> bool {
         && data["producerReported"].is_boolean()
         && obj.get("detail").is_none_or(|value| value.is_string())
 }
-fn envelope(row: &Value, seq: usize) -> bool {
+fn envelope(row: &Value, seq: usize, legacy: bool) -> bool {
     let Some(obj) = row.as_object() else {
         return false;
     };
@@ -446,7 +446,9 @@ fn envelope(row: &Value, seq: usize) -> bool {
         && obj
             .get("sourceEventSeqs")
             .is_none_or(|v| source_ranges(v, seq))
-        && obj.get("surfaceOp").is_none_or(|v| surface_op(v, seq))
+        && obj
+            .get("surfaceOp")
+            .is_none_or(|v| surface_op(v, seq, legacy))
 }
 fn source_ranges(value: &Value, seq: usize) -> bool {
     let Some(items) = value.as_array() else {
@@ -481,18 +483,24 @@ fn source_ranges(value: &Value, seq: usize) -> bool {
     }
     !has_range || increasing
 }
-fn surface_op(value: &Value, seq: usize) -> bool {
+fn surface_op(value: &Value, seq: usize, legacy: bool) -> bool {
     if value == "append" {
         return true;
     }
     let Some(obj) = value.as_object() else {
         return false;
     };
+    let (start, end) = if legacy {
+        // v0 arranges replacement nodes by surface position, which may differ from event sequence.
+        ("start", "end")
+    } else {
+        ("startSeq", "endSeq")
+    };
     obj.len() == 3
         && value["op"] == "replace"
-        && number(&value["startSeq"])
-            .zip(number(&value["endSeq"]))
-            .is_some_and(|(a, b)| a <= b && b < seq as i64)
+        && number(&value[start])
+            .zip(number(&value[end]))
+            .is_some_and(|(a, b)| a < seq as i64 && b < seq as i64 && (legacy || a <= b))
 }
 fn sample(row: &Value) -> Option<&Value> {
     if row["type"] == "assistant/message" {
@@ -671,7 +679,7 @@ pub fn scan(
         }
         let seq = next_seq;
         next_seq += 1;
-        if !envelope(row, seq) {
+        if !envelope(row, seq, legacy) {
             return Ok(failed(out, "dsh_envelope_invalid", line));
         }
         let kind = row["type"].as_str().unwrap();

@@ -502,7 +502,9 @@ pub fn scan(
         } else {
             ScanStatus::Complete
         },
-        cursor: Some(json!({"offset":0,"generation":target.generation})),
+        // Expose the typed page position to the runner while preserving compatibility with older parse contexts.
+        cursor: Some(json!({"offset":0,"generation":target.generation,
+            "after_id":context.after_id,"skip_nonfinite":context.skip_nonfinite})),
         parse_context: Some(serde_json::to_value(context)?),
         events,
         aggregates: Vec::new(),

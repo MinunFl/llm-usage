@@ -494,6 +494,12 @@ version cannot clear them either. Missing sources cannot directly clear flags. S
 stay unchanged. Codex/Kilo upgrades use existing parser-version cursor replay and resume
 incremental reading after completion.
 
+For Codex `0.148.0-alpha.15` forks, copied rollout rows receive new envelope timestamps.
+Compare the UUIDv7 creation times of the turn and child thread to resolve ownership within the
+same second. A whole-second `started_at` can resolve only a turn whose entire time interval falls
+on one side of the fork boundary. Report unresolved usage as an ownership gap. Revisit old fork
+checkpoints with the original event keys to restore observed calls without duplicating later turns.
+
 The explicit Codex 0.3.3 ownership correction is narrower than a general content upgrade:
 foreign-thread `compacted.latest_token_usage_record` is inherited context, not a child call.
 Only an exact complete old `codex-rollout-5` summary reconstructed from that carry, identical
